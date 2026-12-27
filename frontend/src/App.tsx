@@ -6,6 +6,8 @@ import { ScanDialog } from './components/ScanDialog'
 import { TaskPanel } from './components/TaskPanel'
 import { MicButton, Spinner, errorText } from './components/ui'
 import { Celebrate, LevelBar, WinsView } from './components/Wins'
+import { Mascot, moodLine, type Mood } from './components/Mascot'
+import { ALL_BADGES, earnedBadges, markSeen, seenBadges } from './lib/badges'
 import { getJSON, playBase64, postJSON } from './lib/api'
 import { daysUntil, friendlyDate, friendlyDateTime, parseLine } from './lib/dates'
 import { LANGS } from './lib/langs'
@@ -117,6 +119,29 @@ export default function App() {
       })
     return () => timers.forEach(clearTimeout)
   }, [tasks, fire])
+
+  const earned = useMemo(
+    () => earnedBadges({ log: wins.log, rewards: wins.rewards, tasks, streak: wins.streak }),
+    [wins.log, wins.rewards, tasks, wins.streak],
+  )
+  useEffect(() => {
+    const seen = seenBadges()
+    const fresh = ALL_BADGES.filter((b) => earned.has(b.id) && !seen.has(b.id))
+    if (fresh.length === 0) return
+    markSeen(new Set([...seen, ...fresh.map((b) => b.id)]))
+    window.setTimeout(() => flash(`🏅 New badge: ${fresh.map((b) => `${b.icon} ${b.name}`).join(', ')}`), 1200)
+  }, [earned, flash])
+
+  const overdue = tasks.find((t) => !t.done && (daysUntil(t.due) ?? 0) < 0)
+  const today = new Date().toDateString()
+  const wonToday = wins.log.some((e) => new Date(e.at).toDateString() === today)
+  const mood: Mood = celebrate || wins.log.some((e) => e.kind === 'done' && new Date(e.at).toDateString() === today)
+    ? 'happy'
+    : overdue
+      ? 'worried'
+      : tasks.some((t) => !t.done) && !wonToday
+        ? 'sleepy'
+        : 'idle'
 
   const visible = useMemo(
     () => tasks.filter((t) => inView(t, view)).sort((a, b) => rank(a) - rank(b)),
@@ -236,6 +261,10 @@ export default function App() {
           Pendy
         </div>
         <p className="tagline">Start the task you keep putting off.</p>
+        <div className="buddy">
+          <Mascot mood={mood} />
+          <p className="bubble">{moodLine(mood, overdue?.title)}</p>
+        </div>
         <button type="button" className="levelbar-btn" onClick={() => setView('wins')} aria-label="Your wins">
           <LevelBar wins={wins} />
         </button>
@@ -282,7 +311,7 @@ export default function App() {
         <h1>{VIEWS.find((v) => v.id === view)?.label}</h1>
         <p className="date">{new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
 
-        {view === 'wins' && <WinsView wins={wins} tasks={tasks} />}
+        {view === 'wins' && <WinsView wins={wins} tasks={tasks} earned={earned} />}
         {view !== 'wins' && (
           <>
         <form

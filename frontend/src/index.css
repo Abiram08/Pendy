@@ -267,3 +267,20 @@ textarea { width: 100%; resize: vertical; line-height: 1.55; }
 .burst span { position: absolute; width: 8px; height: 8px; border-radius: 2px; background: hsl(calc(var(--i) * 26), 85%, 60%); animation: burst 0.9s ease-out forwards; transform: rotate(calc(var(--i) * 25.7deg)) translateY(0); opacity: 0; }
 @keyframes burst { 0% { opacity: 1; transform: rotate(calc(var(--i) * 25.7deg)) translateY(0); } 100% { opacity: 0; transform: rotate(calc(var(--i) * 25.7deg)) translateY(-110px); } }
 @media (max-width: 720px) { .stats { grid-template-columns: repeat(2, 1fr); } }
+
+/* Mascot and badges */
+.buddy { display: flex; align-items: flex-end; gap: 0.5rem; }
+.mascot { flex: none; image-rendering: pixelated; }
+.mascot.happy { animation: hop 0.6s ease 2; }
+.mascot.worried { animation: wobble 2.4s ease-in-out infinite; }
+.mascot.idle { animation: bob 3s ease-in-out infinite; }
+@keyframes hop { 50% { transform: translateY(-8px); } }
+@keyframes bob { 50% { transform: translateY(-2px); } }
+@keyframes wobble { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-4deg); } 75% { transform: rotate(4deg); } }
+.bubble { position: relative; background: var(--card); border: 1px solid var(--line); border-radius: 10px 10px 10px 2px; padding: 0.4rem 0.6rem; font-size: 0.78rem; margin: 0 0 0.6rem; line-height: 1.35; }
+.badges { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 0.5rem; }
+.badge { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 0.7rem; display: flex; flex-direction: column; gap: 0.15rem; opacity: 0.55; filter: grayscale(1); }
+.badge.got { opacity: 1; filter: none; border-color: #f5d7a8; background: linear-gradient(180deg, var(--card), var(--accent-soft)); }
+.badge-icon { font-size: 1.6rem; }
+.badge small { color: var(--muted); font-size: 0.75rem; }
+.celebrate .mascot { margin: 0 auto; display: block; }

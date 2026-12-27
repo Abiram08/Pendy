@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import type { Task } from '../lib/store'
 import { REWARD_IDEAS, type Unlocked, type WinEntry, type useWins } from '../lib/wins'
+import { ALL_BADGES } from '../lib/badges'
+import { Mascot } from './Mascot'
 import { Modal } from './ui'
 
 type WinsState = ReturnType<typeof useWins>
@@ -44,6 +46,7 @@ export function Celebrate({
             <span key={i} style={{ '--i': i } as React.CSSProperties} />
           ))}
         </div>
+        <Mascot mood="happy" size={72} />
         <p className="eyebrow">Done · {entry.title}</p>
         <div className="big-points">+{entry.points} ✨</div>
         <ul className="why">
@@ -117,7 +120,7 @@ export function RewardPicker({ task, onChange }: { task: Task; onChange: (reward
 
 const KIND_LABEL = { start: 'Started', plan: 'Planned', done: 'Finished' } as const
 
-export function WinsView({ wins, tasks }: { wins: WinsState; tasks: Task[] }) {
+export function WinsView({ wins, tasks, earned }: { wins: WinsState; tasks: Task[]; earned: Set<string> }) {
   const week = Date.now() - 7 * 86400000
   const doneWeek = wins.log.filter((e) => e.kind === 'done' && e.at >= week).length
   const rescued = tasks.filter((t) => t.done && t.laterCount > 0).length
@@ -146,6 +149,18 @@ export function WinsView({ wins, tasks }: { wins: WinsState; tasks: Task[] }) {
       <p className="muted small">
         Start a task +5 · make a plan +3 · finish +10 · before the deadline +5 · each time you'd pushed it to Later, +5 more (up to 3).
       </p>
+      <h3 className="section">
+        Badges · {earned.size}/{ALL_BADGES.length}
+      </h3>
+      <div className="badges">
+        {ALL_BADGES.map((b) => (
+          <div key={b.id} className={`badge ${earned.has(b.id) ? 'got' : ''}`} title={b.how}>
+            <span className="badge-icon">{earned.has(b.id) ? b.icon : '🔒'}</span>
+            <b>{b.name}</b>
+            <small>{b.how}</small>
+          </div>
+        ))}
+      </div>
       <h3 className="section">Rewards you've earned</h3>
       {wins.rewards.length === 0 ? (
         <p className="muted">None yet. Add a reward to a task, then finish it.</p>

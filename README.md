@@ -26,6 +26,7 @@ You add a task by typing, speaking (in 11 languages) or scanning the paper. When
 
 - **Spoken reminders.** Type `Pay fees @friday 5pm` or set a time in the task panel. At that time Pendy shows a notification and says a short nudge out loud in your language (Sarvam 105B writes it, Bulbul speaks it). An if-then plan sets its reminder automatically.
 - **Sparks.** You earn points for moving, not only for finishing: start a task +5, make a plan +3, finish +10, before the deadline +5, plus +5 for each time you'd pushed it to Later (up to 3). Points build levels (Starter to Legend) and a daily streak.
+- **Badges and a buddy.** Ten badges to collect (First Step, Later Slayer, Paper Tamer, Early Bird, Week Warrior and more), and Pendy, a pixel robot in the sidebar who is happy when you finish, sleepy when you haven't started, and worried when something is overdue. Inspired by how learn-to-code games like Codédex keep people coming back.
 - **Your own reward.** Give a task a treat ("When I finish, I get ☕ a chai break"). It stays locked until you're done, Pendy reminds you of it when you're stalling, and finishing unlocks it with a small celebration. This is temptation bundling: pairing a task you avoid with something you want ([Milkman et al., 2014](https://doi.org/10.1287/mnsc.2013.1784)).
 
 You can also say the reason in your own words, in any language, and Pendy works out which of the four it is.
@@ -128,10 +129,3 @@ The live link spends real credits, so the server has:
 ## Privacy
 
 Tasks stay in your browser (localStorage). There's no login. Pendy never sends anything to anyone: you review and send every draft yourself. Use made-up documents when trying the demo.
-
-## Known gaps
-
-- **No reminder phone call (Voice Agents).** It needs an agent built in the Sarvam dashboard plus a telephony provider. Pendy uses a browser notification and a calendar file instead.
-- **Cowork is not used.** It has no public API in the docs.
-- **Plan reminders fire only while the tab is open.** The calendar file is the reliable reminder.
-- **Long PDFs:** Document AI Parse handles up to 20 pages, and Pendy reads the first ~12,000 characters.
