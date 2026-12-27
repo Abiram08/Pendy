@@ -45,19 +45,23 @@ async def parse_task(text: str, today: str, lang: str) -> dict:
     )
 
 
-async def read_notice(markdown: str, today: str, lang: str) -> dict:
-    detail = _obj({"label": STR, "why": STR})
-    when = _obj({"label": STR, "date": STR})
+async def read_job(post: str, resume: str, role: str, today: str, lang: str) -> dict:
+    status = {"type": "string", "enum": ["meets", "does_not_meet", "unknown"]}
+    rule = _obj({"rule": STR, "status": status, "evidence": STR})
     schema = _obj(
         {
+            "company": STR,
+            "role": STR,
             "title": STR,
             "due": STR,
-            "issuer": STR,
+            "due_text": STR,
+            "eligibility": {"type": "array", "items": rule},
+            "required_skills": STR_LIST,
+            "missing_skills": STR_LIST,
+            "how_to_apply": STR,
+            "apply_to": STR,
+            "asks_for": STR_LIST,
             "summary": STR,
-            "required_details": {"type": "array", "items": detail},
-            "documents_to_attach": STR_LIST,
-            "key_dates": {"type": "array", "items": when},
-            "amounts": STR_LIST,
             "first_step": STR,
         }
     )
@@ -67,18 +71,22 @@ async def read_notice(markdown: str, today: str, lang: str) -> dict:
             {
                 "role": "user",
                 "content": (
-                    f"Today is {today}. Below is a document a person received (a notice, form, bill or letter), "
-                    "as Markdown from OCR. Work out what they must do.\n"
-                    "title: one short English task title starting with a verb, e.g. 'Apply for the merit scholarship'.\n"
-                    "due: the final deadline as YYYY-MM-DD, or empty if none.\n"
-                    "issuer: who sent it.\n"
-                    "summary: 2-3 plain English sentences explaining what it is and what to do.\n"
-                    "required_details: personal details the person must provide to respond (label in English, why in a few words).\n"
-                    "documents_to_attach: documents they must attach.\n"
-                    "key_dates: every date in the document, YYYY-MM-DD.\n"
-                    "amounts: every money amount exactly as written.\n"
-                    f"first_step: one tiny first action that takes under 2 minutes, in {config.lang_name(lang)}.\n\n"
-                    f"DOCUMENT:\n{markdown[:12000]}"
+                    f"Today is {today}. A college student targeting '{role or 'software roles'}' pasted a job or internship post. "
+                    "Compare it with their resume. Use ONLY what is written in the two texts.\n"
+                    "company, role: as written in the post.\n"
+                    "title: short task title, e.g. 'Apply: SDE Intern at Acme'.\n"
+                    "due: application deadline as YYYY-MM-DD, or empty if the post gives none. Never guess.\n"
+                    "due_text: the deadline words exactly as written, or empty.\n"
+                    "eligibility: each eligibility rule in the post (degree, branch, batch, CGPA, backlogs, location...). "
+                    "status 'meets' or 'does_not_meet' ONLY if the resume states the fact; otherwise 'unknown'. "
+                    "evidence: the resume words you relied on, or 'not in resume'.\n"
+                    "required_skills: skills the post asks for.\n"
+                    "missing_skills: required skills the resume does not mention.\n"
+                    "how_to_apply: how to apply, as written. apply_to: the exact email address or link from the post, or empty.\n"
+                    "asks_for: what the application must include (cover letter, resume, subject line format...).\n"
+                    "summary: 2 plain English sentences.\n"
+                    f"first_step: one tiny first action under 2 minutes, in {config.lang_name(lang)}.\n\n"
+                    f"JOB POST:\n{post[:10000]}\n\nRESUME:\n{resume[:6000] or '(none given)'}"
                 ),
             },
         ],

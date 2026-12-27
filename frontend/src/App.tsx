@@ -3,7 +3,8 @@ import { AgentRun } from './components/AgentRun'
 import { CommandPalette, type Command } from './components/CommandPalette'
 import { DubDialog } from './components/DubDialog'
 import { LaterModal, type Reason } from './components/LaterModal'
-import { ScanDialog } from './components/ScanDialog'
+import { JobDialog } from './components/JobDialog'
+import { ProfileDialog } from './components/ProfileDialog'
 import { TaskPanel } from './components/TaskPanel'
 import { MicButton, Spinner, errorText } from './components/ui'
 import { Celebrate, LevelBar, WinsView } from './components/Wins'
@@ -14,6 +15,7 @@ import { daysUntil, friendlyDate, friendlyDateTime, parseLine } from './lib/date
 import { LANGS } from './lib/langs'
 import { newTask, usePref, useTasks, type Task, type Urgency } from './lib/store'
 import { useWins, type WinEntry } from './lib/wins'
+import { profileText, useProfile } from './lib/profile'
 
 type View = 'focus' | 'today' | 'upcoming' | 'done' | 'wins'
 
@@ -58,9 +60,9 @@ function group(t: Task): string {
 }
 
 const EXAMPLES = [
-  'Write a leave letter to my HOD for 2-3 January, my sister is getting married',
-  'Split the ₹2,340 electricity bill between 3 roommates and message them',
-  'Make a study plan for my maths exam on 10 January',
+  'Write a cold email to a senior at Zoho asking for a referral',
+  'Make a 7-day plan to revise graphs before my coding test on 10 January',
+  'Write a follow-up email for the internship I applied to last week',
 ]
 
 const GROUP_ORDER = ['Overdue', 'Today', 'This week', 'Later on', 'Anytime', 'Done']
@@ -73,7 +75,9 @@ export default function App() {
   const [selected, setSelected] = useState<string | null>(null)
   const [agentFor, setAgentFor] = useState<string | null>(null)
   const [later, setLater] = useState<{ id: string; start?: Reason } | null>(null)
-  const [scan, setScan] = useState<null | { sample?: boolean }>(null)
+  const [scan, setScan] = useState(false)
+  const [profile, setProfile] = useProfile()
+  const [editProfile, setEditProfile] = useState(false)
   const [dub, setDub] = useState(false)
   const [palette, setPalette] = useState(false)
   const [toast, setToast] = useState('')
@@ -193,6 +197,11 @@ export default function App() {
     if (doIt) setAgentFor(t.id)
   }
 
+  function openJob() {
+    if (profile) setScan(true)
+    else setEditProfile(true)
+  }
+
   function addMany(items: Partial<Task>[]) {
     for (const item of items) if (item.title) add(newTask({ ...item, title: item.title }))
     if (items.some((i) => i.remindAt)) askToNotify()
@@ -219,8 +228,8 @@ export default function App() {
   const commands: Command[] = [
     { id: 'new', label: 'New task, or tell Pendy what to do', hint: 'N', run: () => input.current?.focus() },
     ...(current && !current.done ? [{ id: 'agent', label: `Let Pendy do it (${current.title})`, hint: 'D', run: () => setAgentFor(current.id) }] : []),
-    { id: 'scan', label: 'Scan a notice, form or bill', hint: 'S', run: () => setScan({}) },
-    { id: 'sample', label: 'Try the sample scholarship notice', run: () => setScan({ sample: true }) },
+    { id: 'scan', label: 'Add a job or internship post', hint: 'S', run: () => openJob() },
+    { id: 'profile', label: 'Edit my profile (resume, role, weak topics)', run: () => setEditProfile(true) },
     ...(current && !current.done
       ? [
           { id: 'later', label: `Later… (${current.title})`, hint: 'L', run: () => setLater({ id: current.id }) },
@@ -242,11 +251,11 @@ export default function App() {
         return
       }
       if (e.key === 'Escape') {
-        if (palette || later || scan || dub || celebrate || agentFor) return
+        if (palette || later || scan || dub || celebrate || agentFor || editProfile) return
         setSelected(null)
         return
       }
-      if (typing || palette || later || scan || dub || celebrate || agentFor || e.ctrlKey || e.metaKey || e.altKey) return
+      if (typing || palette || later || scan || dub || celebrate || agentFor || editProfile || e.ctrlKey || e.metaKey || e.altKey) return
       const k = e.key.toLowerCase()
       const idx = visible.findIndex((t) => t.id === selected)
       if (e.key === '/') {
@@ -255,7 +264,7 @@ export default function App() {
       } else if (k === 'n') {
         e.preventDefault()
         input.current?.focus()
-      } else if (k === 's') setScan({})
+      } else if (k === 's') openJob()
       else if (k === 'j' || e.key === 'ArrowDown') setSelected(visible[Math.min(idx + 1, visible.length - 1)]?.id ?? null)
       else if (k === 'k' || e.key === 'ArrowUp') setSelected(visible[Math.max(idx - 1, 0)]?.id ?? null)
       else if (k === 'l' && current && !current.done) setLater({ id: current.id })
@@ -277,7 +286,7 @@ export default function App() {
           </span>
           Pendy
         </div>
-        <p className="tagline">Your agent for the tasks you keep putting off.</p>
+        <p className="tagline">Your placement-prep agent. It does the setup; you just start.</p>
         <div className="buddy">
           <Mascot mood={mood} />
           <p className="bubble">{moodLine(mood, overdue?.title)}</p>
@@ -296,8 +305,11 @@ export default function App() {
           ))}
         </ul>
         <div className="side-actions">
-          <button type="button" className="primary" onClick={() => setScan({})}>
-            ⧉ Scan a notice
+          <button type="button" className="primary" onClick={openJob}>
+            + Add a job post
+          </button>
+          <button type="button" className="ghost" onClick={() => setEditProfile(true)}>
+            {profile ? 'Your profile' : 'Set up your profile'}
           </button>
           {health?.dubbing && (
             <button type="button" className="ghost" onClick={() => setDub(true)}>
@@ -360,7 +372,7 @@ export default function App() {
                 addFromLine(text, true)
               }
             }}
-            placeholder="Write a leave letter to my HOD for Jan 2-3 @friday"
+            placeholder="Write a cold email to a senior asking for a referral @friday"
             aria-label="New task"
           />
           <MicButton lang={lang} compact onText={addFromVoice} />
@@ -391,10 +403,10 @@ export default function App() {
 
         {tasks.length === 0 && (
           <div className="empty-state">
-            <h2>What have you been putting off?</h2>
+            <h2>What placement task have you been putting off?</h2>
             <p className="muted">
-              Tell Pendy, and it does the work: asks what it needs (in your language), writes the letter or message,
-              checks it, and sets your reminders. You just make the final click.
+              Drop in a job post and Pendy checks your eligibility, spots missing skills and drafts the application.
+              Or tell it any task. It asks only what it needs, in your language, and you make the final click.
             </p>
             <div className="examples">
               {EXAMPLES.map((ex) => (
@@ -403,8 +415,8 @@ export default function App() {
                 </button>
               ))}
             </div>
-            <button type="button" className="primary" onClick={() => setScan({ sample: true })}>
-              Or scan a sample scholarship notice
+            <button type="button" className="primary" onClick={openJob}>
+              Drop in a job post and let Pendy draft the application
             </button>
           </div>
         )}
@@ -498,17 +510,29 @@ export default function App() {
           }}
         />
       )}
-      {scan && (
-        <ScanDialog
+      {scan && profile && (
+        <JobDialog
           lang={lang}
-          sample={scan.sample}
-          onClose={() => setScan(null)}
-          onAdd={(t, doIt) => {
+          profile={profile}
+          onClose={() => setScan(false)}
+          onReady={(t) => {
             add(t)
-            setScan(null)
+            setScan(false)
             setSelected(t.id)
-            if (doIt) setAgentFor(t.id)
-            flash(`Added: ${t.title}${t.due ? `, due ${friendlyDate(t.due)}` : ''}`)
+            setAgentFor(t.id)
+          }}
+        />
+      )}
+      {editProfile && (
+        <ProfileDialog
+          profile={profile}
+          onClose={() => setEditProfile(false)}
+          onSave={(p) => {
+            const first = !profile
+            setProfile(p)
+            setEditProfile(false)
+            flash('Profile saved.')
+            if (first) setScan(true)
           }}
         />
       )}
@@ -517,6 +541,7 @@ export default function App() {
           key={agentTask.id}
           task={agentTask}
           lang={lang}
+          profile={profileText(profile)}
           onUpdate={(p) => update(agentTask.id, p)}
           onAddTasks={addMany}
           onStart={() => {

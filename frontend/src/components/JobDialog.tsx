@@ -1,0 +1,160 @@
+import { useState } from 'react'
+import { postForm, todayISO } from '../lib/api'
+import type { Profile } from '../lib/profile'
+import { SAMPLE_JOB } from '../lib/samples'
+import { newTask, type JobInfo, type Task, type Urgency } from '../lib/store'
+import { ErrorNote, Modal, Spinner, errorText } from './ui'
+
+interface JobResult extends JobInfo {
+  title: string
+  due: string
+  summary: string
+  first_step: string
+  urgency: Urgency
+  source_text: string
+}
+
+const SAMPLE_PDF = '/sample-job-post.pdf'
+
+/** Reads a job post (pasted text, screenshot or PDF), then hands it straight to the agent to draft the application. */
+export function JobDialog({
+  lang,
+  profile,
+  onClose,
+  onReady,
+}: {
+  lang: string
+  profile: Profile
+  onClose: () => void
+  onReady: (t: Task) => void
+}) {
+  const [text, setText] = useState('')
+  const [busy, setBusy] = useState('')
+  const [err, setErr] = useState('')
+
+  async function read(fields: { text?: string; file?: File }) {
+    setErr('')
+    setBusy(fields.file ? `Reading ${fields.file.name}…` : 'Reading the post…')
+    try {
+      const r = await postForm<JobResult>('/api/job', {
+        ...(fields.file ? { file: fields.file } : { text: fields.text ?? '' }),
+        resume: profile.resume,
+        role: profile.role,
+        lang,
+        today: todayISO(),
+      })
+      const { title, due, summary, first_step, urgency, source_text, ...job } = r
+      onReady(
+        newTask({
+          title,
+          due: due || undefined,
+          tags: ['application'],
+          kind: 'application',
+          urgency,
+          job,
+          firstStep: first_step,
+          agentGoal: `Draft my application for this post: the cover letter or cold email it asks for, and get the email ready to send. Job: ${title}`,
+          source: {
+            name: job.company || 'Job post',
+            text: source_text,
+            summary,
+            issuer: job.company,
+            requiredDetails: [],
+            documents: [],
+            keyDates: [],
+            amounts: [],
+          },
+        }),
+      )
+    } catch (e) {
+      setErr(errorText(e))
+      setBusy('')
+    }
+  }
+
+  async function samplePdf() {
+    const blob = await (await fetch(SAMPLE_PDF)).blob()
+    await read({ file: new File([blob], 'sample-job-post.pdf', { type: 'application/pdf' }) })
+  }
+
+  return (
+    <Modal onClose={onClose} wide label="Add a job post">
+      <p className="eyebrow">Job post to application · Document AI + Sarvam 105B</p>
+      <h2>Drop in the post you've been meaning to apply to</h2>
+      <p className="muted">
+        Pendy finds the deadline, checks eligibility against your resume, spots missing skills, and starts drafting your
+        application straight away. It only asks for what it doesn't know.
+      </p>
+      {busy ? (
+        <div className="drop busy">
+          <Spinner label={`${busy} then Pendy starts drafting.`} />
+        </div>
+      ) : (
+        <>
+          <textarea value={text} onChange={(e) => setText(e.target.value)} rows={8} placeholder="Paste the job or internship post here" />
+          <div className="row wrap">
+            <button type="button" className="primary" disabled={text.trim().length < 40} onClick={() => void read({ text })}>
+              Read it and draft my application
+            </button>
+            <label className="ghost file-btn">
+              <input type="file" accept=".pdf,.png,.jpg,.jpeg" onChange={(e) => e.target.files?.[0] && void read({ file: e.target.files[0] })} />
+              Upload screenshot or PDF
+            </label>
+          </div>
+          <p className="muted small">
+            Try it with a made-up post:{' '}
+            <button type="button" className="link" onClick={() => setText(SAMPLE_JOB)}>
+              paste sample text
+            </button>{' '}
+            or{' '}
+            <button type="button" className="link" onClick={() => void samplePdf()}>
+              use sample PDF
+            </button>
+          </p>
+        </>
+      )}
+      <ErrorNote message={err} />
+    </Modal>
+  )
+}
+
+export function JobCard({ task }: { task: Task }) {
+  const job = task.job
+  if (!job) return null
+  const mark = { meets: '✓', does_not_meet: '✗', unknown: '?' } as const
+  return (
+    <div className="job-card">
+      <div className="row wrap">
+        <b>
+          {job.role} · {job.company}
+        </b>
+        <span className={task.due ? 'pill warn' : 'pill'}>{job.due_text ? `Deadline: ${job.due_text}` : 'No deadline in the post'}</span>
+      </div>
+      {job.eligibility.length > 0 && (
+        <ul className="elig">
+          {job.eligibility.map((e) => (
+            <li key={e.rule} className={e.status} title={e.evidence}>
+              <span className="mark">{mark[e.status]}</span> {e.rule}
+              {e.status === 'unknown' && <span className="muted"> · not in your resume</span>}
+            </li>
+          ))}
+        </ul>
+      )}
+      {job.missing_skills.length > 0 && (
+        <p className="small">
+          <span className="muted">Missing from your resume:</span>{' '}
+          {job.missing_skills.map((s) => (
+            <span key={s} className="chip">
+              {s}
+            </span>
+          ))}
+        </p>
+      )}
+      {job.apply_to && (
+        <p className="small muted">
+          Apply to: <b>{job.apply_to}</b>
+        </p>
+      )}
+    </div>
+  )
+}

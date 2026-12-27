@@ -5,12 +5,14 @@ import { friendlyDate, friendlyDateTime } from '../lib/dates'
 import { langName } from '../lib/langs'
 import type { Task } from '../lib/store'
 import { DraftEditor } from './DraftEditor'
+import { JobCard } from './JobDialog'
 import { Mascot } from './Mascot'
 import { ErrorNote, MicButton, Modal, ReadAloud, Spinner, errorText } from './ui'
 
 interface Props {
   task: Task
   lang: string
+  profile: string
   onUpdate: (patch: Partial<Task>) => void
   onAddTasks: (items: Partial<Task>[]) => void
   onStart: () => void
@@ -22,8 +24,8 @@ function context(task: Task): string {
   return task.source ? `${task.source.summary}\n\n${task.source.text}` : ''
 }
 
-export function AgentRun({ task, lang, onUpdate, onAddTasks, onStart, onDone, onClose }: Props) {
-  const [run, setRun] = useState<AgentState>(() => task.agent ?? newAgent(task.title))
+export function AgentRun({ task, lang, profile, onUpdate, onAddTasks, onStart, onDone, onClose }: Props) {
+  const [run, setRun] = useState<AgentState>(() => task.agent ?? newAgent(task.agentGoal ?? task.title))
   const [thinking, setThinking] = useState(false)
   const [answers, setAnswers] = useState<Record<string, string>>({})
   const runRef = useRef(run)
@@ -82,6 +84,7 @@ export function AgentRun({ task, lang, onUpdate, onAddTasks, onStart, onDone, on
           {
             goal: r.goal,
             context: context(task),
+            profile,
             due: task.due ?? '',
             lang,
             messages: r.messages,
@@ -98,7 +101,7 @@ export function AgentRun({ task, lang, onUpdate, onAddTasks, onStart, onDone, on
         setRun((x) => (x.status === 'running' ? { ...x, status: 'done' } : x))
       }
     },
-    [task, lang, handle],
+    [task, lang, profile, handle],
   )
 
   useEffect(() => {
@@ -133,12 +136,16 @@ export function AgentRun({ task, lang, onUpdate, onAddTasks, onStart, onDone, on
           {task.due && <p className="muted small">Due {friendlyDate(task.due)}</p>}
         </div>
       </div>
+      <JobCard task={task} />
 
       <ol className="timeline">
         {task.source && (
           <li className="ev">
             <span className="ev-icon">📄</span>
-            <span>Read the attached document from {task.source.issuer || task.source.name}</span>
+            <span>
+              Read {task.job ? 'the job post' : 'the attached document'} from {task.source.issuer || task.source.name}
+              {task.job && ' and checked it against your resume'}
+            </span>
           </li>
         )}
         {run.events.map((e, i) => (
@@ -204,7 +211,7 @@ export function AgentRun({ task, lang, onUpdate, onAddTasks, onStart, onDone, on
               type="button"
               className="ghost"
               onClick={() => {
-                const fresh = newAgent(task.title)
+                const fresh = newAgent(task.agentGoal ?? task.title)
                 runRef.current = fresh
                 setRun(fresh)
                 void go()

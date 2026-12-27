@@ -82,6 +82,7 @@ class AgentIn(Base):
     answers: dict[str, str] = {}
     facts: dict[str, str] = {}
     docs_checked: int = 0
+    profile: str = Field(default="", max_length=9000)
 
 
 class TranslateIn(BaseModel):
@@ -107,25 +108,48 @@ async def task_parse(body: TextIn):
     return task
 
 
-@app.post("/api/scan", dependencies=[Depends(limit("scan"))])
-async def scan(file: UploadFile = File(...), lang: str = Form("en-IN"), today: str = Form("")):
-    lang, today = _lang(lang), today or date.today().isoformat()
+async def _document_text(file: UploadFile) -> str:
+    """Document AI turns an uploaded PDF or image into text (cached by content)."""
     data = await _read(file, config.MAX_DOC_BYTES, "file")
-    name = (file.filename or "notice").lower()
+    name = (file.filename or "upload").lower()
     if not name.endswith((".pdf", ".png", ".jpg", ".jpeg")):
         raise HTTPException(415, "Upload a PDF, PNG or JPG.")
     mime = file.content_type or "application/octet-stream"
     digest = hashlib.sha256(data).hexdigest()
-
-    markdown = await cached(f"doc:{digest}", lambda: sarvam.parse_document(data, name, mime))
-    if not markdown:
+    text = await cached(f"doc:{digest}", lambda: sarvam.parse_document(data, name, mime))
+    if not text:
         raise HTTPException(422, "Couldn't find any text in that file.")
-    notice = dict(await cached(Cache.key("notice", digest, lang, today), lambda: brain.read_notice(markdown, today, lang)))
-    notice["urgency"] = await cached(
-        Cache.key("urg", digest, today), lambda: brain.urgency(notice["title"], notice["due"], today, notice["summary"])
+    return text
+
+
+@app.post("/api/resume", dependencies=[Depends(limit("scan"))])
+async def resume(file: UploadFile = File(...)):
+    return {"text": (await _document_text(file))[:8000]}
+
+
+@app.post("/api/job", dependencies=[Depends(limit("scan"))])
+async def job(
+    file: UploadFile | None = File(None),
+    text: str = Form(""),
+    resume: str = Form(""),
+    role: str = Form(""),
+    lang: str = Form("en-IN"),
+    today: str = Form(""),
+):
+    """Reads a pasted or uploaded job post against the student's resume."""
+    lang, today = _lang(lang), today or date.today().isoformat()
+    post = (await _document_text(file)) if file and file.filename else text.strip()
+    if len(post) < 40:
+        raise HTTPException(400, "Paste the job post text or upload a screenshot or PDF of it.")
+    post, resume, role = post[:12000], resume[:8000], role[:120]
+    info = dict(
+        await cached(Cache.key("job", post, resume, role, lang, today), lambda: brain.read_job(post, resume, role, today, lang))
     )
-    notice["source_text"] = markdown[:15000]
-    return notice
+    info["urgency"] = await cached(
+        Cache.key("urg", post, today), lambda: brain.urgency(info["title"], info["due"], today, info["summary"])
+    )
+    info["source_text"] = post
+    return info
 
 
 @app.post("/api/urgency", dependencies=[Depends(limit("ai"))])
@@ -155,12 +179,14 @@ async def agent_run(body: AgentIn):
             reply = {k: v for k, v in body.answers.items() if v.strip()} or {"note": "The person skipped these questions."}
             messages.append({"role": "tool", "tool_call_id": body.pending_id, "content": json.dumps(reply, ensure_ascii=False)})
     else:
-        messages = agent.start_messages(body.goal, body.context, body.due, lang, body.today)
+        messages = agent.start_messages(body.goal, body.context, body.due, lang, body.today, body.profile)
+    # The second check compares drafts against the post AND the resume, so invented resume facts get caught.
+    check_context = f"{body.context}\n\nSTUDENT PROFILE AND RESUME:\n{body.profile}" if body.profile else body.context
     facts = {**body.facts, **body.answers}
 
     async def stream():
         try:
-            async for event in agent.run(messages, lang, body.context, facts, body.docs_checked):
+            async for event in agent.run(messages, lang, check_context, facts, body.docs_checked):
                 yield _line(event)
         except sarvam.SarvamError as exc:
             message = "Pendy's Sarvam credits ran out." if exc.status == 402 else f"Sarvam: {exc.message}"

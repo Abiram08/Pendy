@@ -24,6 +24,20 @@ export interface Question {
   hint: string
 }
 
+export interface JobInfo {
+  company: string
+  role: string
+  due_text: string
+  eligibility: { rule: string; status: 'meets' | 'does_not_meet' | 'unknown'; evidence: string }[]
+  required_skills: string[]
+  missing_skills: string[]
+  how_to_apply: string
+  apply_to: string
+  asks_for: string[]
+}
+
+export type TaskKind = 'application' | 'coding' | 'concept' | 'other'
+
 export interface Task {
   id: string
   title: string
@@ -48,6 +62,13 @@ export interface Task {
   check?: { ok: boolean; summary: string; issues: { what: string; in_draft: string; expected: string }[] }
   plan?: { plan: string; first_action: string; when: string }
   agent?: AgentState
+  /** What the agent is asked to do, when it differs from the title. */
+  agentGoal?: string
+  kind?: TaskKind
+  job?: JobInfo
+  /** Coding problem link the student opens and marks done. */
+  link?: string
+  concept?: { title: string; topic: string }
 }
 
 const KEY = 'pendy.tasks.v1'

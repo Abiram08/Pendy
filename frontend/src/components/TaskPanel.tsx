@@ -4,6 +4,7 @@ import { friendlyDate } from '../lib/dates'
 import { langName } from '../lib/langs'
 import type { Task } from '../lib/store'
 import { CheckResult, DraftEditor } from './DraftEditor'
+import { JobCard } from './JobDialog'
 import type { Reason } from './LaterModal'
 import { ErrorNote, ReadAloud, Spinner, errorText } from './ui'
 import { RewardPicker } from './Wins'
@@ -87,6 +88,8 @@ export function TaskPanel({ task, lang, onUpdate, onLater, onAgent, onToggle, on
           </button>
         </div>
       )}
+
+      <JobCard task={task} />
 
       {task.plan && (
         <section>
