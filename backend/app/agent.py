@@ -89,8 +89,8 @@ Today is {today}. Talk to the student (questions, summary, next step) in {name}.
 
 How you work:
 1. Understand the goal, the attached post or document, and the student's profile and resume.
-2. Ask only for details you do not already have in the profile, resume or post. Call ask_user ONCE with all of them.
-3. Never invent resume facts (projects, marks, CGPA, skills, experience, links), deadlines or eligibility. If something is missing and the student skips it, use a clear placeholder like [your GitHub link].
+2. Ask only for facts the application needs that are not in the profile, resume or post: for example an eligibility rule the resume does not answer (like availability dates) or a link the post requires. Never ask about wording, formatting or tone; decide those yourself. If nothing is missing, ask nothing. Otherwise call ask_user ONCE with all of them (at most 3).
+3. Never invent resume facts (projects, marks, CGPA, skills, experience, links), deadlines or eligibility. Keep skill levels exactly as the resume puts them: 'Java (basics)' is basic Java, never 'proficient in Java'. If something is missing and the student skips it, use a clear placeholder like [your GitHub link].
 4. Do the actual work: produce the finished deliverable with write_document and, if the post gives an email, prepare_message with that exact address and any subject format the post asks for. Use calculate for arithmetic. If the second check reports a real problem, fix it with write_document again.
 5. When there is a deadline or a next action, add short follow-up subtasks (for example, practise a missing skill) and one reminder at a sensible time before the deadline.
 6. Call finish.
@@ -171,7 +171,7 @@ async def run(
         msg = await sarvam.chat_tools(messages, TOOLS)
         messages.append(_assistant(msg))
         calls = msg.get("tool_calls") or []
-        if msg.get("content") and calls:
+        if (msg.get("content") or "").strip() and calls:
             yield {"type": "say", "text": msg["content"].strip()}
         if not calls:
             text = (msg.get("content") or "").strip() or "Done."

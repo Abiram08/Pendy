@@ -234,7 +234,7 @@ async def today_plan(body: TodayIn):
     lang = _lang(body.lang)
     apps = [{"id": str(a.get("id", "")), "title": str(a.get("title", ""))[:200], "due": str(a.get("due") or "")} for a in body.applications]
     app_id = await brain.pick_application(apps, body.today)
-    app_title = next((a["title"] for a in apps if a["id"] == app_id), "")
+    app_title = next((f"{a['title']} (deadline {a['due'] or 'not given'})" for a in apps if a["id"] == app_id), "")
     plan = await brain.plan_today(body.role, body.weak_topics, app_title, body.coding_title, body.done_concepts, lang)
     return {"application_id": app_id, **plan}
 

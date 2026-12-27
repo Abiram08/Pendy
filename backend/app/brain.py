@@ -77,8 +77,11 @@ async def read_job(post: str, resume: str, role: str, today: str, lang: str) -> 
                     "title: short task title, e.g. 'Apply: SDE Intern at Acme'.\n"
                     "due: application deadline as YYYY-MM-DD, or empty if the post gives none. Never guess.\n"
                     "due_text: the deadline words exactly as written, or empty.\n"
-                    "eligibility: each eligibility rule in the post (degree, branch, batch, CGPA, backlogs, location...). "
+                    "eligibility: each eligibility rule in the post (degree, branch, batch, CGPA, backlogs, location...); rule: copied word for word from the post. "
                     "status 'meets' or 'does_not_meet' ONLY if the resume states the fact; otherwise 'unknown'. "
+                    "A rule that allows several values (e.g. '2027 or 2028', 'CSE/IT/ECE') is met if ANY one matches. "
+                    "A degree written as '2023 - 2027' means the student graduates (batch / year of passing) in 2027. "
+                    "Before writing 'does_not_meet', re-read the rule and the resume: only use it when they clearly conflict. "
                     "evidence: the resume words you relied on, or 'not in resume'.\n"
                     "required_skills: skills the post asks for.\n"
                     "missing_skills: required skills the resume does not mention.\n"
@@ -91,7 +94,9 @@ async def read_job(post: str, resume: str, role: str, today: str, lang: str) -> 
             },
         ],
         schema=schema,
-        max_tokens=4000,
+        reasoning="medium",
+        temperature=0.1,
+        max_tokens=6000,
     )
 
 
@@ -215,6 +220,8 @@ async def check_draft(draft: str, source: str, answers: dict) -> dict:
                     f"SOURCE DOCUMENT:\n{source[:8000] or 'none'}\n\nDETAILS GIVEN BY THE PERSON:\n{facts or 'none'}\n\n"
                     f"DRAFT:\n{draft[:6000]}\n\n"
                     "Check every date, deadline, money amount, name, reference or ID number in the draft. "
+                    "Also check every claim about the person (skills, skill level, marks, projects, experience): "
+                    "flag any that the sources do not state, or that overstate them (e.g. 'proficient' when the source says 'basics'). "
                     "List each one that is wrong, missing from the sources, or contradicts them. "
                     "Placeholders in square brackets are fine. ok is true only if there are no issues. "
                     "summary: one short English sentence."
@@ -359,7 +366,8 @@ async def plan_today(role: str, weak: list[str], app_title: str, coding_title: s
                     "not one already done. concept_title: short and specific, in English (e.g. 'BFS vs DFS: when to use which'). "
                     "concept_topic: the weak topic it belongs to. "
                     "why_application, why_coding, why_concept: one short encouraging line each saying why it is today's pick "
-                    "(empty why_application if there is no application)."
+                    "If there is an application, why_application must not be empty: say why today, using its deadline. "
+                    "Leave it empty only when the application is 'none'."
                 ),
             },
         ],
