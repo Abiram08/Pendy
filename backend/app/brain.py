@@ -388,3 +388,73 @@ async def explain_concept(title: str, topic: str, role: str, lang: str) -> dict:
         reasoning="none",
         max_tokens=1200,
     )
+
+
+# ---------- Voice mock ----------
+
+MOCK_LEVELS = ["Not yet", "Getting there", "Okay", "Good", "Strong"]
+
+
+async def mock_question(role: str, weak: list[str], asked: list[str], lang: str) -> dict:
+    schema = _obj({"question": STR, "topic": STR, "rubric": STR})
+    return await sarvam.chat(
+        [
+            {"role": "system", "content": STYLE},
+            {
+                "role": "user",
+                "content": (
+                    f"Ask a college student preparing for '{role or 'software'}' placement interviews ONE short interview question "
+                    f"they can answer out loud in under 30 seconds. Prefer their weak topics: {', '.join(weak) or 'any core CS topic'}. "
+                    f"Do not repeat: {' | '.join(asked[-10:]) or 'none'}.\n"
+                    f"question: in {config.lang_name(lang)}, keeping technical terms in English. "
+                    "topic: the topic in English. rubric: 2-3 English lines on what a good answer covers."
+                ),
+            },
+        ],
+        schema=schema,
+        reasoning="none",
+        max_tokens=500,
+        temperature=0.8,
+    )
+
+
+async def grade_answer(question: str, rubric: str, answer: str, lang: str) -> dict:
+    """Prism scores the spoken answer; Sarvam 105B explains the score."""
+    answers = await sarvam.decide(
+        f"Interview question: {question}\nWhat a good answer covers: {rubric}\nCandidate's spoken answer (transcribed): {answer}",
+        {
+            "quality": {
+                "type": "score",
+                "instructions": "How good is this answer for a fresher placement interview?",
+                "criteria": [
+                    "Not yet: wrong, off-topic or empty",
+                    "Getting there: partly right but missing the main idea",
+                    "Okay: main idea right, little detail or structure",
+                    "Good: correct and clear with some detail",
+                    "Strong: correct, structured, with an example or trade-off",
+                ],
+            }
+        },
+    )
+    raw = answers.get("quality", {})
+    level = _score_index({"score": raw.get("score")}) if raw else 2
+    level = min(level, len(MOCK_LEVELS) - 1)
+    schema = _obj({"went_well": STR, "improve": STR, "stronger_answer": STR})
+    feedback = await sarvam.chat(
+        [
+            {"role": "system", "content": STYLE + " " + _lang_rule(lang) + " Keep technical terms in English."},
+            {
+                "role": "user",
+                "content": (
+                    f"Question: {question}\nGood answer covers: {rubric}\nStudent said: {answer}\n"
+                    f"Their answer was rated '{MOCK_LEVELS[level]}'. Be kind and specific. "
+                    "went_well: one line. improve: one or two concrete lines. "
+                    "stronger_answer: a model answer they could say in about 30 seconds."
+                ),
+            },
+        ],
+        schema=schema,
+        reasoning="none",
+        max_tokens=900,
+    )
+    return {"level": level, "label": MOCK_LEVELS[level], **feedback}

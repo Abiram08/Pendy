@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { todayISO } from './api'
 import type { Task } from './store'
 
-export type WinKind = 'start' | 'plan' | 'done'
+export type WinKind = 'start' | 'plan' | 'done' | 'practice'
 
 export interface WinEntry {
   at: number
@@ -62,6 +62,7 @@ export function streak(log: WinEntry[]): number {
 function pointsFor(kind: WinKind, task: Task): { points: number; why: string[] } {
   if (kind === 'start') return { points: 5, why: ['Started +5'] }
   if (kind === 'plan') return { points: 3, why: ['Made a plan +3'] }
+  if (kind === 'practice') return { points: 8, why: ['Answered a mock question +8'] }
   const why = ['Done +10']
   let points = 10
   if (task.due && todayISO() <= task.due) {

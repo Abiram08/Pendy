@@ -118,12 +118,16 @@ export function RewardPicker({ task, onChange }: { task: Task; onChange: (reward
   )
 }
 
-const KIND_LABEL = { start: 'Started', plan: 'Planned', done: 'Finished' } as const
+const KIND_LABEL = { start: 'Started', plan: 'Planned', done: 'Finished', practice: 'Mock' } as const
 
 export function WinsView({ wins, tasks, earned }: { wins: WinsState; tasks: Task[]; earned: Set<string> }) {
   const week = Date.now() - 7 * 86400000
   const doneWeek = wins.log.filter((e) => e.kind === 'done' && e.at >= week).length
   const rescued = tasks.filter((t) => t.done && t.laterCount > 0).length
+  const drafted = tasks.filter((t) => t.kind === 'application' && (t.draft || t.done)).length
+  const solved = tasks.filter((t) => t.kind === 'coding' && t.done).length
+  const learned = tasks.filter((t) => t.kind === 'concept' && t.done).length
+  const mocks = wins.log.filter((e) => e.kind === 'practice').length
   const recent = [...wins.log].reverse().slice(0, 12)
   return (
     <div className="wins">
@@ -146,8 +150,27 @@ export function WinsView({ wins, tasks, earned }: { wins: WinsState; tasks: Task
           <span>rescued from Later</span>
         </div>
       </div>
+      <h3 className="section">Placement prep</h3>
+      <div className="stats">
+        <div>
+          <b>{drafted}</b>
+          <span>applications drafted</span>
+        </div>
+        <div>
+          <b>{solved}</b>
+          <span>problems solved</span>
+        </div>
+        <div>
+          <b>{learned}</b>
+          <span>concepts learned</span>
+        </div>
+        <div>
+          <b>{mocks}</b>
+          <span>mock answers</span>
+        </div>
+      </div>
       <p className="muted small">
-        Start a task +5 · make a plan +3 · finish +10 · before the deadline +5 · each time you'd pushed it to Later, +5 more (up to 3).
+        Mock answer +8 · Start a task +5 · make a plan +3 · finish +10 · before the deadline +5 · each time you'd pushed it to Later, +5 more (up to 3).
       </p>
       <h3 className="section">
         Badges · {earned.size}/{ALL_BADGES.length}

@@ -7,6 +7,7 @@ import { JobDialog } from './components/JobDialog'
 import { ProfileDialog } from './components/ProfileDialog'
 import { ConceptDialog } from './components/ConceptDialog'
 import { TodayCard } from './components/TodayCard'
+import { MockDialog } from './components/MockDialog'
 import { TaskPanel } from './components/TaskPanel'
 import { MicButton, Spinner, errorText } from './components/ui'
 import { Celebrate, LevelBar, WinsView } from './components/Wins'
@@ -77,6 +78,7 @@ export default function App() {
   const [selected, setSelected] = useState<string | null>(null)
   const [agentFor, setAgentFor] = useState<string | null>(null)
   const [conceptFor, setConceptFor] = useState<string | null>(null)
+  const [mock, setMock] = useState(false)
   const [later, setLater] = useState<{ id: string; start?: Reason } | null>(null)
   const [scan, setScan] = useState(false)
   const [profile, setProfile] = useProfile()
@@ -206,6 +208,11 @@ export default function App() {
     else setEditProfile(true)
   }
 
+  function openMock() {
+    if (profile) setMock(true)
+    else setEditProfile(true)
+  }
+
   function addMany(items: Partial<Task>[]) {
     for (const item of items) if (item.title) add(newTask({ ...item, title: item.title }))
     if (items.some((i) => i.remindAt)) askToNotify()
@@ -234,6 +241,7 @@ export default function App() {
     ...(current && !current.done ? [{ id: 'agent', label: `Let Pendy do it (${current.title})`, hint: 'D', run: () => setAgentFor(current.id) }] : []),
     { id: 'scan', label: 'Add a job or internship post', hint: 'S', run: () => openJob() },
     { id: 'profile', label: 'Edit my profile (resume, role, weak topics)', run: () => setEditProfile(true) },
+    { id: 'mock', label: 'Practice a voice mock question', hint: 'M', run: () => openMock() },
     ...(current && !current.done
       ? [
           { id: 'later', label: `Later… (${current.title})`, hint: 'L', run: () => setLater({ id: current.id }) },
@@ -255,11 +263,11 @@ export default function App() {
         return
       }
       if (e.key === 'Escape') {
-        if (palette || later || scan || dub || celebrate || agentFor || editProfile || conceptFor) return
+        if (palette || later || scan || dub || celebrate || agentFor || editProfile || conceptFor || mock) return
         setSelected(null)
         return
       }
-      if (typing || palette || later || scan || dub || celebrate || agentFor || editProfile || conceptFor || e.ctrlKey || e.metaKey || e.altKey) return
+      if (typing || palette || later || scan || dub || celebrate || agentFor || editProfile || conceptFor || mock || e.ctrlKey || e.metaKey || e.altKey) return
       const k = e.key.toLowerCase()
       const idx = visible.findIndex((t) => t.id === selected)
       if (e.key === '/') {
@@ -269,6 +277,7 @@ export default function App() {
         e.preventDefault()
         input.current?.focus()
       } else if (k === 's') openJob()
+      else if (k === 'm') openMock()
       else if (k === 'j' || e.key === 'ArrowDown') setSelected(visible[Math.min(idx + 1, visible.length - 1)]?.id ?? null)
       else if (k === 'k' || e.key === 'ArrowUp') setSelected(visible[Math.max(idx - 1, 0)]?.id ?? null)
       else if (k === 'l' && current && !current.done) setLater({ id: current.id })
@@ -311,6 +320,9 @@ export default function App() {
         <div className="side-actions">
           <button type="button" className="primary" onClick={openJob}>
             + Add a job post
+          </button>
+          <button type="button" className="ghost" onClick={openMock}>
+            Voice mock question
           </button>
           <button type="button" className="ghost" onClick={() => setEditProfile(true)}>
             {profile ? 'Your profile' : 'Set up your profile'}
@@ -550,6 +562,17 @@ export default function App() {
             setEditProfile(false)
             flash('Profile saved.')
             if (first) setScan(true)
+          }}
+        />
+      )}
+      {mock && profile && (
+        <MockDialog
+          profile={profile}
+          lang={lang}
+          onClose={() => setMock(false)}
+          onAnswered={(question) => {
+            const e = wins.award('practice', newTask({ id: `mock:${question}`, title: `Mock: ${question.slice(0, 60)}` }))
+            if (e) flash(`+${e.points} ✨ Mock answered. That counts.`)
           }}
         />
       )}

@@ -99,6 +99,12 @@ class ConceptIn(Base):
     role: str = Field(default="", max_length=120)
 
 
+class MockIn(Base):
+    role: str = Field(default="", max_length=120)
+    weak_topics: list[str] = Field(default_factory=list, max_length=20)
+    asked: list[str] = Field(default_factory=list, max_length=30)
+
+
 class TranslateIn(BaseModel):
     text: str = Field(max_length=6000)
     target: str
@@ -232,6 +238,33 @@ async def concept(body: ConceptIn):
         Cache.key("concept", body.title, body.topic, body.role, lang),
         lambda: brain.explain_concept(body.title, body.topic, body.role, lang),
     )
+
+
+# ---------- Voice mock ----------
+
+@app.post("/api/mock/question", dependencies=[Depends(limit("voice"))])
+async def mock_question(body: MockIn):
+    lang = _lang(body.lang)
+    q = await brain.mock_question(body.role, body.weak_topics, body.asked, lang)
+    return {**q, "audio": await sarvam.text_to_speech(q["question"], lang)}
+
+
+@app.post("/api/mock/answer", dependencies=[Depends(limit("voice"))])
+async def mock_answer(
+    audio: UploadFile = File(...),
+    question: str = Form(..., max_length=600),
+    rubric: str = Form("", max_length=1000),
+    lang: str = Form("en-IN"),
+):
+    lang = _lang(lang)
+    data = await _read(audio, config.MAX_AUDIO_BYTES, "recording")
+    heard = await sarvam.speech_to_text(data, audio.filename or "clip.webm", audio.content_type or "audio/webm", lang)
+    said = heard["transcript"].strip()
+    if not said:
+        raise HTTPException(422, "Pendy couldn't hear an answer. Try again a little closer to the mic.")
+    result = await brain.grade_answer(question, rubric, said, lang)
+    spoken = f"{result['went_well']} {result['improve']}"
+    return {"heard": said, **result, "audio": await sarvam.text_to_speech(spoken, lang)}
 
 
 # ---------- Later ----------

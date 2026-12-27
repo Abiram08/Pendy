@@ -1,6 +1,6 @@
 # Pendy
 
-**An AI agent that gets your everyday tasks done: the forms, letters, bills and replies you keep putting off.**
+**A stop-procrastinating agent for students preparing for placements. Pendy does the setup work first, so you only have to start.**
 
 Built for the Sarvam Year-End Hackathon, track **Stop Procrastinating**: *"Build an agent that gets everyday tasks done for you."*
 
@@ -9,60 +9,55 @@ Built for the Sarvam Year-End Hackathon, track **Stop Procrastinating**: *"Build
 
 ## The problem
 
-To-do apps remind you, but they don't do anything. People put off tasks that feel unpleasant, far away or beyond them: the scholarship form, the leave letter, the bill to split, the reply they owe. One more reminder changes none of that, and it's harder still when the paper is in English and you think in Tamil.
+Placement season is a pile of tasks students keep delaying: the internship form, the cover letter, the cold email to a senior, the graph problems, the system design basics, the mock interview. Each one has a boring setup step (read the post, check eligibility, work out what to write, pick what to practise) and that setup is exactly where people stall. A tracker or a reminder doesn't remove it.
+
+Pendy is not a job tracker and not a LeetCode app. It removes the setup, so starting takes one click.
 
 ## What Pendy does
 
-**Tell Pendy what you need done, and press ✨ Do it.** Type it, say it in any of 11 languages, or scan the paper.
+**1. Set up once.** Add your resume (paste it or upload the PDF), target role and the topics you keep avoiding. It stays in your browser.
 
-Pendy is an agent: Sarvam 105B plans the work and acts with tools until the job is done, and you watch each step live.
+**2. Drop in a job post.** Paste the text, or upload a screenshot or PDF. Without being asked, Pendy:
+- finds the deadline, exactly as written, and never guesses one;
+- checks each eligibility rule against your resume: meets, doesn't meet, or "not in your resume";
+- lists the skills the post wants that your resume doesn't show;
+- starts drafting the cover letter or cold email the post asks for, with the right address and subject line;
+- asks you only for what it doesn't have, by voice or text in your language;
+- has a second model check the draft against the post *and* your resume, so it can't invent marks, projects or dates;
+- adds follow-ups (for example "practise Docker basics") and a spoken reminder before the deadline.
 
-| Tool | What it does |
-|---|---|
-| Ask you | Asks once for the details only you know (name, register number, account), answered by voice in your language |
-| Write a document | Writes the real deliverable: application, letter, email, form answers, study plan |
-| Second check | A different model checks every date, amount and number; Pendy fixes what it finds |
-| Prepare a message | Gets a WhatsApp, email or SMS ready, so sending is one tap |
-| Calculate | Exact arithmetic for bill splits, totals and savings |
-| Add tasks and reminders | Puts follow-ups on your list and sets spoken reminders before the deadline |
-| Translate and speak | Explains things in your language and says the summary out loud |
+**3. Today's 3.** Each day Pendy picks three things: one application (Sarvam Prism chooses the one with the nearest real deadline), one coding problem from your weak topics (a link you open and mark done), and one 5-minute concept it teaches in your language.
 
-Pendy never sends, pays or submits anything itself. It gets everything ready; you make the final click.
-
-**Examples to try:**
-- "Write a leave letter to my HOD for 2-3 January, my sister is getting married"
-- "Split the ₹2,340 electricity bill between 3 roommates and message them"
-- "Make a study plan for my maths exam on 10 January"
-- Scan the sample scholarship notice, then **✨ Add and let Pendy do it**
-
-### When you'd rather put it off: the Later screen
-
-Pressing **Later** doesn't just snooze a task. Pendy pauses for a breath, asks *why*, and helps with that reason:
+**4. Later asks why.** Press Later on anything and Pendy pauses, asks why, and helps with that reason:
 
 | You say | Pendy does |
 |---|---|
 | It's too big | Shows **one tiny first step**. A "how much are you dreading it?" slider sets how small. |
-| I don't know how | **The agent does it for you.** |
+| I don't know how | **The agent does it for you**: drafts it, checks it, gets it ready to send. |
 | I don't feel like it | Starts a **10-minute session** with a spoken pep line, then a **voice check-in**. |
 | Not today | Asks **exactly when and where**, and makes an if-then plan with a reminder and a calendar file. |
 
-You can also say the reason in your own words, in any language, and Pendy works out which of the four it is.
+**5. Voice mock.** Pendy asks one short interview question out loud in your language. You answer out loud; Prism scores it and Pendy tells you what went well, what to fix, and a stronger 30-second answer.
 
-### Reminders that talk, and a reason to win
+**6. Progress.** Finishing, starting and practising earn sparks, levels, a streak and badges. The Wins page counts applications drafted, problems solved, concepts learned and mock answers.
 
-- **Spoken reminders.** Type `Pay fees @friday 5pm` or set a time in the task panel. At that time Pendy shows a notification and says a short nudge out loud in your language (Sarvam 105B writes it, Bulbul speaks it). An if-then plan sets its reminder automatically.
-- **Sparks.** You earn points for moving, not only for finishing: start a task +5, make a plan +3, finish +10, before the deadline +5, plus +5 for each time you'd pushed it to Later (up to 3). Points build levels (Starter to Legend) and a daily streak.
-- **Badges and a buddy.** Ten badges to collect (First Step, Later Slayer, Paper Tamer, Early Bird, Week Warrior and more), and Pendy, a pixel robot in the sidebar who is happy when you finish, sleepy when you haven't started, and worried when something is overdue. Inspired by how learn-to-code games like Codédex keep people coming back.
-- **Your own reward.** Give a task a treat ("When I finish, I get ☕ a chai break"). It stays locked until you're done, Pendy reminds you of it when you're stalling, and finishing unlocks it with a small celebration. This is temptation bundling: pairing a task you avoid with something you want ([Milkman et al., 2014](https://doi.org/10.1287/mnsc.2013.1784)).
+Pendy never sends, submits or applies for you. It gets everything ready; you review it and make the final click. There's no job scraping and no LeetCode login.
 
-### The main flow (try it on the live link)
+### The demo flow (made-up data)
 
-1. Click **Or scan a sample scholarship notice** (a made-up notice).
-2. Pendy reads it and finds the deadline (5 January), what you'll need and how urgent it is.
-3. Click **✨ Add and let Pendy do it**.
-4. Pendy asks for your details. Answer by voice, in Tamil or any other supported language.
-5. Pendy writes the application letter, a second model checks it, and Pendy adds "attach documents" and "post it" tasks plus a reminder.
-6. Edit the letter, read it in your language, download it, send it, and mark it done for your sparks.
+1. **Set up your profile** and click **Use the sample student**.
+2. **Add a job post** and click **use sample PDF** (a fictional internship at "Nimbus Ledger Technologies", due 8 January 2027).
+3. Pendy reads it and shows: deadline 8 January; B.Tech IT 2027 meets the branch and batch rule; CGPA 7.8 meets 7.0; "full time May to July" is not in the resume; Docker is missing.
+4. The agent asks only for what it lacks, such as your college name in the subject line or your availability, answered by voice in Tamil.
+5. It writes a cover letter under 250 words, the second check passes, and the email to the post's address is ready with the exact subject format.
+6. Today's 3 shows that application, a graphs problem and a 5-minute concept. Try the voice mock.
+
+### Reminders and rewards
+
+- **Spoken reminders.** Type `Revise graphs @friday 5pm` or set a time on any task. Pendy shows a notification and says a short nudge out loud in your language.
+- **Sparks.** Start +5, plan +3, mock answer +8, finish +10, before the deadline +5, plus +5 for each time you'd pushed it to Later (up to 3).
+- **Your own reward.** Give a task a treat; it unlocks when you're done ([temptation bundling](https://doi.org/10.1287/mnsc.2013.1784)).
+- **Badges and a pixel buddy** who looks happy, sleepy or worried depending on how your day is going.
 
 ## Which Sarvam product does what
 
@@ -70,17 +65,17 @@ Every product below backs a visible feature. There are no dummy calls.
 
 | # | Feature in Pendy | Sarvam product | Where in code |
 |---|---|---|---|
-| 1 | **The agent** (tool calling), reading notices, tiny steps, if-then plans, spoken reminders | **Sarvam 105B** (chat completions with tools) | `backend/app/agent.py`, `backend/app/brain.py` |
-| 2 | Urgency score, sorting your reason into one of four, "did the session go well?" | **Sarvam Prism** (Decisions API) | `brain.urgency`, `brain.classify_reason`, `brain.made_progress` |
-| 3 | Scan a notice, form or bill into a task | **Document AI** (Parse) | `sarvam.parse_document` |
-| 4 | Speak a task, answers, your reason, the check-in | **Saaras v4** (speech to text) | `sarvam.speech_to_text` |
-| 5 | Read steps, plans and summaries aloud, pep line, check-in reply | **Bulbul** (text to speech) | `sarvam.text_to_speech` |
-| 6 | Read a draft or notice summary in your language, and the agent's translate tool | **Sarvam Translate** + language identification | `sarvam.translate`, `sarvam.detect_language` |
-| 7 | Dictate more of your letter as clean, ready-to-send text | **Dictate** | `sarvam.dictate` |
-| 8 | Second-model check of dates, amounts and numbers in everything the agent writes | **Token Factory** (a different open model) | `brain.check_draft` |
-| 9 | Dub a short tutorial you've been avoiding into your language | **Content Studio dubbing** | `sarvam.dub_start`, `sarvam.dub_status` |
+| 1 | **The agent** (tool calling), reading job posts against your resume, today's concept, lessons, mock questions and feedback, tiny steps, if-then plans | **Sarvam 105B** | `backend/app/agent.py`, `backend/app/brain.py` |
+| 2 | Which application to do today, deadline urgency, scoring mock answers, sorting your Later reason, judging the 10-minute check-in | **Sarvam Prism** (Decisions API) | `brain.pick_application`, `brain.urgency`, `brain.grade_answer`, `brain.classify_reason`, `brain.made_progress` |
+| 3 | Reading job post screenshots/PDFs and resume PDFs | **Document AI** (Parse) | `sarvam.parse_document` |
+| 4 | Answering the agent's questions, mock answers, your Later reason, the check-in | **Saaras v4** (speech to text) | `sarvam.speech_to_text` |
+| 5 | Mock questions and feedback, lessons, reminders, summaries read aloud | **Bulbul** (text to speech) | `sarvam.text_to_speech` |
+| 6 | Reading a draft or summary in your language, and the agent's translate tool | **Sarvam Translate** + language identification | `sarvam.translate`, `sarvam.detect_language` |
+| 7 | Dictating more of your cover letter as clean, ready-to-send text | **Dictate** | `sarvam.dictate` |
+| 8 | Second-model check of every draft against the post and your resume | **Token Factory** (a different open model) | `brain.check_draft` |
+| 9 | Dubbing a short tutorial you've been avoiding into your language | **Content Studio dubbing** | `sarvam.dub_start`, `sarvam.dub_status` |
 
-The live voice check-in uses `sarvam-105b-conversations` for a fast spoken reply.
+The live voice check-in and spoken reminders use `sarvam-105b-conversations` for fast replies.
 
 ### Languages
 
@@ -145,11 +140,11 @@ On Render, `render.yaml` sets this up. Add `SARVAM_API_KEY` in the dashboard.
 
 The live link spends real credits, so the server has:
 
-- **Per-visitor rate limits:** 60 AI calls and 60 voice calls an hour, 6 scans an hour, 2 dubs a day.
+- **Per-visitor rate limits:** 60 AI calls, 25 agent runs and 60 voice calls an hour, 6 document reads an hour, 2 dubs a day.
 - **A daily cap on all calls.**
 - **Size limits:** files up to 5 MB, voice clips up to 30 seconds, videos up to 25 MB and 60 seconds.
-- **A result cache,** so the sample notice is only read once.
+- **A result cache,** so the sample job post and resume are only read once.
 
 ## Privacy
 
-Tasks stay in your browser (localStorage). There's no login. Pendy never sends anything to anyone: you review and send every draft yourself. Use made-up documents when trying the demo.
+Your profile and tasks stay in your browser (localStorage). There's no login. The resume and job post are sent to Sarvam only to read and draft. Pendy never sends anything to anyone: you review and send every draft yourself. Use made-up documents when trying the demo.
