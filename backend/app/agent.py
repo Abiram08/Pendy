@@ -37,8 +37,18 @@ TOOLS = [
     _fn(
         "ask_user",
         "Ask the person for details only they know (name, ID or account numbers, addresses, choices). "
-        "Ask everything you need in ONE call, at most 5 questions, in the person's language.",
-        {"questions": {"type": "array", "items": _obj({"id": S, "question": S, "hint": S})}},
+        "Ask everything you need in ONE call, at most 5 questions, in the person's language. "
+        "When the likely answers are few (yes/no, a date range, a choice), give them as options so the person can tap one.",
+        {
+            "questions": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {"id": S, "question": S, "hint": S, "options": {"type": "array", "items": S}},
+                    "required": ["id", "question", "hint"],
+                },
+            }
+        },
     ),
     _fn(
         "write_document",
@@ -163,9 +173,24 @@ def start_messages(goal: str, context: str, due: str, lang: str, today: str, pro
     return [{"role": "system", "content": system_prompt(lang, today)}, {"role": "user", "content": user}]
 
 
+FINISH_NUDGE = "You stopped without calling finish. Call finish now with your summary and the student's next step."
+
+
+def _questions(raw: list) -> list[dict]:
+    out = []
+    for q in raw[:5]:
+        if not isinstance(q, dict) or not str(q.get("question", "")).strip():
+            continue
+        options = [str(o).strip()[:80] for o in (q.get("options") or []) if str(o).strip()][:5]
+        out.append({"id": str(q.get("id") or f"q{len(out) + 1}"), "question": str(q["question"]), "hint": str(q.get("hint") or ""), "options": options})
+    return out
+
+
 async def run(
     messages: list[dict], lang: str, context: str, facts: dict[str, str], docs_checked: int
 ) -> AsyncIterator[dict]:
+    seen: set[str] = set()  # identical tool calls this request: run once, then tell the model to move on
+    nudged = False
     for _ in range(MAX_TURNS):
         yield {"type": "thinking"}
         msg = await sarvam.chat_tools(messages, TOOLS)
@@ -174,7 +199,13 @@ async def run(
         if (msg.get("content") or "").strip() and calls:
             yield {"type": "say", "text": msg["content"].strip()}
         if not calls:
-            text = (msg.get("content") or "").strip() or "Done."
+            text = (msg.get("content") or "").strip()
+            if not text and not nudged:
+                # The model went quiet without finishing: ask once more rather than show an empty "Done."
+                nudged = True
+                messages.append({"role": "user", "content": FINISH_NUDGE})
+                continue
+            text = text or "Done."
             yield {"type": "done", "summary": text, "next_step": "", "audio": await _speak(text, lang)}
             yield {"type": "state", "messages": messages, "docs_checked": docs_checked}
             return
@@ -182,9 +213,12 @@ async def run(
         pending = None
         for call in calls:
             name, args = call["function"]["name"], _args(call)
-            if name == "ask_user":
+            key = name + json.dumps(args, sort_keys=True, ensure_ascii=False)
+            if name not in ("ask_user", "finish") and key in seen:
+                result, events = "You already made this exact call and have its result. Use it and move on.", []
+            elif name == "ask_user":
                 if pending is None:
-                    pending = (call["id"], args.get("questions") or [])
+                    pending = (call["id"], _questions(args.get("questions") or []))
                     continue
                 result, events = "Ask all questions in one ask_user call.", []
             elif name == "finish":
@@ -194,17 +228,22 @@ async def run(
                 yield {"type": "state", "messages": messages, "docs_checked": docs_checked}
                 return
             else:
+                seen.add(key)
                 if name == "write_document":
                     docs_checked += 1
+                yield {"type": "tool", "name": name}
                 result, events = await _execute(name, args, context, facts, docs_checked)
             for e in events:
                 yield e
             messages.append({"role": "tool", "tool_call_id": call["id"], "content": result})
 
-        if pending:
-            yield {"type": "ask", "id": pending[0], "questions": pending[1][:5]}
+        if pending and pending[1]:
+            yield {"type": "ask", "id": pending[0], "questions": pending[1]}
             yield {"type": "state", "messages": messages, "docs_checked": docs_checked}
             return
+        if pending:
+            # ask_user with no usable question: answer the call so the history stays valid, and carry on.
+            messages.append({"role": "tool", "tool_call_id": pending[0], "content": "No questions given. Continue without asking."})
 
     yield {"type": "done", "summary": "I've taken this as far as I can for now.", "next_step": "", "audio": None}
     yield {"type": "state", "messages": messages, "docs_checked": docs_checked}

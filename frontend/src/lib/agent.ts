@@ -4,6 +4,7 @@ export interface AgentQuestion {
   id: string
   question: string
   hint: string
+  options?: string[]
 }
 
 export type AgentEvent =
@@ -25,6 +26,7 @@ export type AgentEvent =
   | { type: 'translation'; target: string; text: string }
   | { type: 'done'; summary: string; next_step: string; audio?: string | null }
   | { type: 'state'; messages: unknown[]; docs_checked: number }
+  | { type: 'tool'; name: string }
   | { type: 'error'; message: string }
 
 export interface AgentState {
