@@ -19,6 +19,8 @@ import { LANGS } from './lib/langs'
 import { newTask, usePref, useTasks, type Task, type Urgency } from './lib/store'
 import { useWins, type WinEntry } from './lib/wins'
 import { profileText, useProfile } from './lib/profile'
+import { useActivity } from './lib/activity'
+import { useRoutines } from './lib/routines'
 
 type View = 'focus' | 'today' | 'upcoming' | 'done' | 'wins'
 
@@ -82,6 +84,7 @@ export default function App() {
   const [later, setLater] = useState<{ id: string; start?: Reason } | null>(null)
   const [scan, setScan] = useState(false)
   const [profile, setProfile] = useProfile()
+  const activity = useActivity()
   const [editProfile, setEditProfile] = useState(false)
   const [dub, setDub] = useState(false)
   const [palette, setPalette] = useState(false)
@@ -136,6 +139,24 @@ export default function App() {
       })
     return () => timers.forEach(clearTimeout)
   }, [tasks, fire])
+
+  useRoutines({
+    profile,
+    tasks,
+    log: wins.log,
+    lang,
+    update,
+    note: activity.log,
+    flash,
+  })
+
+  const { markSeen: markActivitySeen } = activity
+  useEffect(() => {
+    const t = window.setTimeout(markActivitySeen, 15000)
+    return () => clearTimeout(t)
+  }, [markActivitySeen])
+
+  const awayNotes = activity.entries.filter((e) => e.at > activity.lastSeen).slice(-4)
 
   const earned = useMemo(
     () => earnedBadges({ log: wins.log, rewards: wins.rewards, tasks, streak: wins.streak }),
@@ -356,9 +377,27 @@ export default function App() {
         <h1>{VIEWS.find((v) => v.id === view)?.label}</h1>
         <p className="date">{new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
 
-        {view === 'wins' && <WinsView wins={wins} tasks={tasks} earned={earned} />}
+        {view === 'wins' && <WinsView wins={wins} tasks={tasks} earned={earned} activity={activity.entries} />}
         {view !== 'wins' && (
           <>
+        {awayNotes.length > 0 && (view === 'focus' || view === 'today') && (
+          <section className="away">
+            <div className="row">
+              <h3>Pendy did this for you</h3>
+              <span className="grow" />
+              <button type="button" className="link small" onClick={() => setView('wins')}>
+                See all
+              </button>
+            </div>
+            <ul className="plain">
+              {awayNotes.map((e) => (
+                <li key={e.at}>
+                  <span className="muted">{new Date(e.at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}</span> {e.text}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
         {profile && (view === 'focus' || view === 'today') && (
           <TodayCard
             profile={profile}
@@ -596,6 +635,12 @@ export default function App() {
           profile={profileText(profile)}
           onUpdate={(p) => update(agentTask.id, p)}
           onAddTasks={addMany}
+          onRemember={(facts) => {
+            if (!profile) return
+            setProfile({ ...profile, memory: { ...(profile.memory ?? {}), ...facts } })
+            activity.log(`Remembered ${Object.keys(facts).length} detail${Object.keys(facts).length > 1 ? 's' : ''} you gave, so I won't ask again.`)
+          }}
+          onFinished={() => activity.log(`Prepared "${agentTask.title}". It's ready for you to review and send.`)}
           onStart={() => {
             const e = wins.award('start', agentTask)
             if (e) flash(`+${e.points} ✨ Pendy started. That counts.`)

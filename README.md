@@ -41,6 +41,15 @@ Pendy is not a job tracker and not a LeetCode app. It removes the setup, so star
 
 **6. Progress.** Finishing, starting and practising earn sparks, levels, a streak and badges. The Wins page counts applications drafted, problems solved, concepts learned and mock answers.
 
+**7. Memory.** When you answer one of the agent's questions (your college name, your availability), Pendy saves it so it never asks again. You can see, edit or delete everything it remembers in your profile.
+
+**8. Routines.** While Pendy is open, it works on its own. If you come back later, it catches up first.
+- **Morning briefing**, read aloud: what's due and what to do first.
+- **Evening wrap-up**: unfinished practice moves to tomorrow, and you get a short recap.
+- **Deadline watch**: it sets a reminder when an application is two days from its deadline.
+
+Everything it did shows up under "Pendy did this for you".
+
 Pendy never sends, submits or applies for you. It gets everything ready; you review it and make the final click. There's no job scraping and no LeetCode login.
 
 ### The demo flow (made-up data)
@@ -75,7 +84,7 @@ Every product below backs a visible feature. There are no dummy calls.
 | 8 | Second-model check of every draft against the post and your resume | **Token Factory** (a different open model) | `brain.check_draft` |
 | 9 | Dubbing a short tutorial you've been avoiding into your language | **Content Studio dubbing** | `sarvam.dub_start`, `sarvam.dub_status` |
 
-The live voice check-in and spoken reminders use `sarvam-105b-conversations` for fast replies.
+The live voice check-in, spoken reminders and the morning and evening briefings use `sarvam-105b-conversations` for fast replies.
 
 ### Languages
 

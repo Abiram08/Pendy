@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { postForm } from '../lib/api'
-import { TOPIC_IDEAS, type Profile } from '../lib/profile'
+import { DEFAULT_ROUTINES, TOPIC_IDEAS, memoryLabel, type Profile, type Routines } from '../lib/profile'
 import { SAMPLE_RESUME, SAMPLE_ROLE, SAMPLE_WEAK } from '../lib/samples'
 import { ErrorNote, Modal, Spinner, errorText } from './ui'
 
@@ -17,6 +17,8 @@ export function ProfileDialog({
   const [role, setRole] = useState(profile?.role ?? '')
   const [weak, setWeak] = useState<string[]>(profile?.weakTopics ?? [])
   const [custom, setCustom] = useState('')
+  const [memory, setMemory] = useState<Record<string, string>>(profile?.memory ?? {})
+  const [routines, setRoutines] = useState<Routines>(profile?.routines ?? DEFAULT_ROUTINES)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
 
@@ -91,6 +93,71 @@ export function ProfileDialog({
           </button>
         </form>
       </div>
+      <div className="field">
+        <span>What Pendy remembers about you</span>
+        {Object.keys(memory).length === 0 ? (
+          <p className="muted small">Nothing yet. When you answer Pendy's questions, it saves them here so it never asks twice.</p>
+        ) : (
+          <ul className="memory">
+            {Object.entries(memory).map(([k, v]) => (
+              <li key={k}>
+                <span className="muted">{memoryLabel(k)}</span>
+                <input value={v} onChange={(e) => setMemory((m) => ({ ...m, [k]: e.target.value }))} aria-label={memoryLabel(k)} />
+                <button
+                  type="button"
+                  className="link"
+                  onClick={() =>
+                    setMemory((m) => {
+                      const next = { ...m }
+                      delete next[k]
+                      return next
+                    })
+                  }
+                >
+                  forget
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      <div className="field">
+        <span>Pendy's routines (run while Pendy is open, and catch up when you come back)</span>
+        <div className="routines">
+          <label>
+            <input
+              type="checkbox"
+              checked={!!routines.morning}
+              onChange={(e) => setRoutines((r) => ({ ...r, morning: e.target.checked ? '08:00' : '' }))}
+            />
+            Morning briefing, spoken
+            {routines.morning && (
+              <input type="time" value={routines.morning} onChange={(e) => setRoutines((r) => ({ ...r, morning: e.target.value }))} />
+            )}
+          </label>
+          <label>
+            <input
+              type="checkbox"
+              checked={!!routines.evening}
+              onChange={(e) => setRoutines((r) => ({ ...r, evening: e.target.checked ? '21:00' : '' }))}
+            />
+            Evening wrap-up, moves unfinished practice to tomorrow
+            {routines.evening && (
+              <input type="time" value={routines.evening} onChange={(e) => setRoutines((r) => ({ ...r, evening: e.target.value }))} />
+            )}
+          </label>
+          <label>
+            <input
+              type="checkbox"
+              checked={routines.deadlineWatch}
+              onChange={(e) => setRoutines((r) => ({ ...r, deadlineWatch: e.target.checked }))}
+            />
+            Deadline watch: set a reminder when an application is 2 days from its deadline
+          </label>
+        </div>
+      </div>
+
       <ErrorNote message={err} />
       <div className="row">
         <span className="grow" />
@@ -98,7 +165,7 @@ export function ProfileDialog({
           type="button"
           className="primary"
           disabled={!resume.trim() || !role.trim()}
-          onClick={() => onSave({ resume: resume.trim(), role: role.trim(), weakTopics: weak })}
+          onClick={() => onSave({ resume: resume.trim(), role: role.trim(), weakTopics: weak, memory, routines })}
         >
           Save profile
         </button>

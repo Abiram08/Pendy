@@ -458,3 +458,37 @@ async def grade_answer(question: str, rubric: str, answer: str, lang: str) -> di
         max_tokens=900,
     )
     return {"level": level, "label": MOCK_LEVELS[level], **feedback}
+
+
+# ---------- Routines ----------
+
+async def briefing(kind: str, lang: str, due_today: list[str], done_today: list[str], soon: list[str], moved: int) -> str:
+    if kind == "morning":
+        brief = (
+            "It is the student's morning briefing. Greet them briefly, name today's tasks (at most 3), mention any deadline "
+            "coming soon, and say the single first thing to start with."
+        )
+    else:
+        brief = (
+            "It is the student's evening wrap-up. Name what they finished today and praise it briefly. If tasks were moved "
+            "to tomorrow, say so kindly without guilt. End with one line about tomorrow."
+        )
+    return await sarvam.chat(
+        [
+            {"role": "system", "content": STYLE + " " + _lang_rule(lang) + " Keep task names and technical terms in English."},
+            {
+                "role": "user",
+                "content": (
+                    f"{brief}\nToday's tasks: {'; '.join(due_today[:6]) or 'none'}\n"
+                    f"Finished today: {'; '.join(done_today[:8]) or 'nothing yet'}\n"
+                    f"Deadlines in the next 3 days: {'; '.join(soon[:4]) or 'none'}\n"
+                    f"Tasks moved to tomorrow: {moved}\n"
+                    "Speak in 2-4 short sentences, like a friend. No lists, no emojis."
+                ),
+            },
+        ],
+        model=config.CHAT_MODEL_FAST,
+        reasoning=None,
+        max_tokens=250,
+        temperature=0.7,
+    )

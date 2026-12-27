@@ -16,6 +16,8 @@ interface Props {
   onUpdate: (patch: Partial<Task>) => void
   onAddTasks: (items: Partial<Task>[]) => void
   onStart: () => void
+  onRemember: (facts: Record<string, string>) => void
+  onFinished: (summary: string) => void
   onDone: () => void
   onClose: () => void
 }
@@ -24,7 +26,7 @@ function context(task: Task): string {
   return task.source ? `${task.source.summary}\n\n${task.source.text}` : ''
 }
 
-export function AgentRun({ task, lang, profile, onUpdate, onAddTasks, onStart, onDone, onClose }: Props) {
+export function AgentRun({ task, lang, profile, onUpdate, onAddTasks, onStart, onRemember, onFinished, onDone, onClose }: Props) {
   const [run, setRun] = useState<AgentState>(() => task.agent ?? newAgent(task.agentGoal ?? task.title))
   const [thinking, setThinking] = useState(false)
   const [answers, setAnswers] = useState<Record<string, string>>({})
@@ -63,6 +65,7 @@ export function AgentRun({ task, lang, profile, onUpdate, onAddTasks, onStart, o
           return push(e)
         case 'done':
           if (e.audio) playBase64(e.audio)
+          onFinished(e.summary)
           return push({ ...e, audio: undefined }, { status: 'done' })
         case 'error':
           return push(e, { status: 'error' })
@@ -119,6 +122,7 @@ export function AgentRun({ task, lang, profile, onUpdate, onAddTasks, onStart, o
     setRun((r) => ({ ...r, facts: { ...r.facts, ...filled }, events: [...r.events, { type: 'answered', pairs }] }))
     runRef.current = { ...runRef.current, facts: { ...runRef.current.facts, ...filled } }
     const id = run.pendingId
+    if (Object.keys(filled).length) onRemember(filled)
     setAnswers({})
     void go({ pending_id: id, answers: filled })
   }

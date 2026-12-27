@@ -105,6 +105,14 @@ class MockIn(Base):
     asked: list[str] = Field(default_factory=list, max_length=30)
 
 
+class BriefingIn(Base):
+    kind: str = Field(pattern="^(morning|evening)$")
+    due_today: list[str] = Field(default_factory=list, max_length=20)
+    done_today: list[str] = Field(default_factory=list, max_length=30)
+    soon: list[str] = Field(default_factory=list, max_length=10)
+    moved: int = Field(default=0, ge=0, le=50)
+
+
 class TranslateIn(BaseModel):
     text: str = Field(max_length=6000)
     target: str
@@ -265,6 +273,16 @@ async def mock_answer(
     result = await brain.grade_answer(question, rubric, said, lang)
     spoken = f"{result['went_well']} {result['improve']}"
     return {"heard": said, **result, "audio": await sarvam.text_to_speech(spoken, lang)}
+
+
+# ---------- Routines ----------
+
+@app.post("/api/briefing", dependencies=[Depends(limit("voice"))])
+async def briefing(body: BriefingIn):
+    lang = _lang(body.lang)
+    clip = lambda items: [str(i)[:160] for i in items]  # noqa: E731
+    text = await brain.briefing(body.kind, lang, clip(body.due_today), clip(body.done_today), clip(body.soon), body.moved)
+    return {"text": text, "audio": await sarvam.text_to_speech(text, lang)}
 
 
 # ---------- Later ----------

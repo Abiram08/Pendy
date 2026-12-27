@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { Task } from '../lib/store'
 import { REWARD_IDEAS, type Unlocked, type WinEntry, type useWins } from '../lib/wins'
+import type { Activity } from '../lib/activity'
 import { ALL_BADGES } from '../lib/badges'
 import { Mascot } from './Mascot'
 import { Modal } from './ui'
@@ -120,7 +121,17 @@ export function RewardPicker({ task, onChange }: { task: Task; onChange: (reward
 
 const KIND_LABEL = { start: 'Started', plan: 'Planned', done: 'Finished', practice: 'Mock' } as const
 
-export function WinsView({ wins, tasks, earned }: { wins: WinsState; tasks: Task[]; earned: Set<string> }) {
+export function WinsView({
+  wins,
+  tasks,
+  earned,
+  activity,
+}: {
+  wins: WinsState
+  tasks: Task[]
+  earned: Set<string>
+  activity: Activity[]
+}) {
   const week = Date.now() - 7 * 86400000
   const doneWeek = wins.log.filter((e) => e.kind === 'done' && e.at >= week).length
   const rescued = tasks.filter((t) => t.done && t.laterCount > 0).length
@@ -192,6 +203,18 @@ export function WinsView({ wins, tasks, earned }: { wins: WinsState; tasks: Task
           {[...wins.rewards].reverse().map((r: Unlocked) => (
             <li key={r.at} title={r.title}>
               {r.reward}
+            </li>
+          ))}
+        </ul>
+      )}
+      <h3 className="section">What Pendy did on its own</h3>
+      {activity.length === 0 ? (
+        <p className="muted">Pendy's routines and the agent's work show up here.</p>
+      ) : (
+        <ul className="plain log">
+          {[...activity].reverse().slice(0, 15).map((a) => (
+            <li key={a.at}>
+              <span className="muted">{new Date(a.at).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</span> {a.text}
             </li>
           ))}
         </ul>

@@ -1,10 +1,22 @@
 import { useEffect, useState } from 'react'
 
+export interface Routines {
+  /** "HH:MM" or "" when off */
+  morning: string
+  evening: string
+  deadlineWatch: boolean
+}
+
 export interface Profile {
   resume: string
   role: string
   weakTopics: string[]
+  /** Details the student told the agent once, so it never asks again. Editable. */
+  memory?: Record<string, string>
+  routines?: Routines
 }
+
+export const DEFAULT_ROUTINES: Routines = { morning: '08:00', evening: '21:00', deadlineWatch: true }
 
 const KEY = 'pendy.profile.v1'
 
@@ -40,8 +52,21 @@ export function useProfile() {
   return [profile, setProfile] as const
 }
 
+export const memoryLabel = (key: string) => key.replace(/[_-]+/g, ' ').replace(/^\w/, (c) => c.toUpperCase())
+
 /** What the agent and checker see about the student. */
 export function profileText(p: Profile | null): string {
   if (!p) return ''
-  return `Target role: ${p.role || 'not given'}\nWeak topics: ${p.weakTopics.join(', ') || 'not given'}\n\nRESUME:\n${p.resume}`
+  const memory = Object.entries(p.memory ?? {})
+    .filter(([, v]) => v.trim())
+    .map(([k, v]) => `- ${memoryLabel(k)}: ${v}`)
+    .join('\n')
+  return [
+    `Target role: ${p.role || 'not given'}`,
+    `Weak topics: ${p.weakTopics.join(', ') || 'not given'}`,
+    memory && `Details the student already gave Pendy (use these, do not ask again):\n${memory}`,
+    `RESUME:\n${p.resume}`,
+  ]
+    .filter(Boolean)
+    .join('\n\n')
 }
