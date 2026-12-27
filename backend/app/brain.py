@@ -106,7 +106,8 @@ async def read_job(post: str, resume: str, role: str, today: str, lang: str) -> 
             },
         ],
         schema=schema,
-        reasoning="medium",
+        # Not "medium": with a JSON schema the API skips reasoning anyway, and medium sometimes returns "..." placeholders.
+        reasoning="low",
         temperature=0.1,
         max_tokens=6000,
     )

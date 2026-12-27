@@ -103,7 +103,11 @@ async def chat(
         try:
             if not content:
                 raise SarvamError(502, "The model returned an empty answer.")
-            return _parse_json(content) if schema else content.strip()
+            if not schema:
+                return content.strip()
+            if re.search(r':\s*"(\.\.\.|…)"', content):  # placeholder answers ("...") are not answers
+                raise SarvamError(502, "The model returned placeholders.")
+            return _parse_json(content)
         except (ValueError, SarvamError):
             log.warning("chat answer unusable (finish_reason=%s, %d chars)", choice.get("finish_reason"), len(content))
             if attempt or not schema:
