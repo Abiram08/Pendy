@@ -85,6 +85,20 @@ class AgentIn(Base):
     profile: str = Field(default="", max_length=9000)
 
 
+class TodayIn(Base):
+    role: str = Field(default="", max_length=120)
+    weak_topics: list[str] = Field(default_factory=list, max_length=20)
+    applications: list[dict] = Field(default_factory=list, max_length=30)
+    coding_title: str = Field(default="", max_length=200)
+    done_concepts: list[str] = Field(default_factory=list, max_length=50)
+
+
+class ConceptIn(Base):
+    title: str = Field(max_length=200)
+    topic: str = Field(default="", max_length=120)
+    role: str = Field(default="", max_length=120)
+
+
 class TranslateIn(BaseModel):
     text: str = Field(max_length=6000)
     target: str
@@ -197,6 +211,27 @@ async def agent_run(body: AgentIn):
             yield _line({"type": "error", "message": "Pendy hit a problem. Please try again."})
 
     return StreamingResponse(stream(), media_type="application/x-ndjson")
+
+
+# ---------- Today's 3 ----------
+
+@app.post("/api/today", dependencies=[Depends(limit("ai"))])
+async def today_plan(body: TodayIn):
+    lang = _lang(body.lang)
+    apps = [{"id": str(a.get("id", "")), "title": str(a.get("title", ""))[:200], "due": str(a.get("due") or "")} for a in body.applications]
+    app_id = await brain.pick_application(apps, body.today)
+    app_title = next((a["title"] for a in apps if a["id"] == app_id), "")
+    plan = await brain.plan_today(body.role, body.weak_topics, app_title, body.coding_title, body.done_concepts, lang)
+    return {"application_id": app_id, **plan}
+
+
+@app.post("/api/concept", dependencies=[Depends(limit("ai"))])
+async def concept(body: ConceptIn):
+    lang = _lang(body.lang)
+    return await cached(
+        Cache.key("concept", body.title, body.topic, body.role, lang),
+        lambda: brain.explain_concept(body.title, body.topic, body.role, lang),
+    )
 
 
 # ---------- Later ----------

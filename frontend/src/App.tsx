@@ -5,6 +5,8 @@ import { DubDialog } from './components/DubDialog'
 import { LaterModal, type Reason } from './components/LaterModal'
 import { JobDialog } from './components/JobDialog'
 import { ProfileDialog } from './components/ProfileDialog'
+import { ConceptDialog } from './components/ConceptDialog'
+import { TodayCard } from './components/TodayCard'
 import { TaskPanel } from './components/TaskPanel'
 import { MicButton, Spinner, errorText } from './components/ui'
 import { Celebrate, LevelBar, WinsView } from './components/Wins'
@@ -74,6 +76,7 @@ export default function App() {
   const [text, setText] = useState('')
   const [selected, setSelected] = useState<string | null>(null)
   const [agentFor, setAgentFor] = useState<string | null>(null)
+  const [conceptFor, setConceptFor] = useState<string | null>(null)
   const [later, setLater] = useState<{ id: string; start?: Reason } | null>(null)
   const [scan, setScan] = useState(false)
   const [profile, setProfile] = useProfile()
@@ -168,6 +171,7 @@ export default function App() {
   const current = tasks.find((t) => t.id === selected) ?? null
   const laterTask = tasks.find((t) => t.id === later?.id) ?? null
   const agentTask = tasks.find((t) => t.id === agentFor) ?? null
+  const conceptTask = tasks.find((t) => t.id === conceptFor) ?? null
 
   function score(t: Task) {
     postJSON<Urgency>('/api/urgency', { title: t.title, due: t.due ?? '', context: t.tags.join(' ') })
@@ -251,11 +255,11 @@ export default function App() {
         return
       }
       if (e.key === 'Escape') {
-        if (palette || later || scan || dub || celebrate || agentFor || editProfile) return
+        if (palette || later || scan || dub || celebrate || agentFor || editProfile || conceptFor) return
         setSelected(null)
         return
       }
-      if (typing || palette || later || scan || dub || celebrate || agentFor || editProfile || e.ctrlKey || e.metaKey || e.altKey) return
+      if (typing || palette || later || scan || dub || celebrate || agentFor || editProfile || conceptFor || e.ctrlKey || e.metaKey || e.altKey) return
       const k = e.key.toLowerCase()
       const idx = visible.findIndex((t) => t.id === selected)
       if (e.key === '/') {
@@ -343,6 +347,18 @@ export default function App() {
         {view === 'wins' && <WinsView wins={wins} tasks={tasks} earned={earned} />}
         {view !== 'wins' && (
           <>
+        {profile && (view === 'focus' || view === 'today') && (
+          <TodayCard
+            profile={profile}
+            tasks={tasks}
+            lang={lang}
+            onAdd={add}
+            onOpen={(t) => setSelected(t.id)}
+            onToggle={toggle}
+            onAgent={(t) => setAgentFor(t.id)}
+            onConcept={(t) => setConceptFor(t.id)}
+          />
+        )}
         <form
           className="composer"
           onSubmit={(e) => {
@@ -480,6 +496,7 @@ export default function App() {
           }}
           onLater={(start) => setLater({ id: current.id, start })}
           onAgent={() => setAgentFor(current.id)}
+          onConcept={() => setConceptFor(current.id)}
           onToggle={() => toggle(current)}
           onDelete={() => {
             remove(current.id)
@@ -533,6 +550,18 @@ export default function App() {
             setEditProfile(false)
             flash('Profile saved.')
             if (first) setScan(true)
+          }}
+        />
+      )}
+      {conceptTask && (
+        <ConceptDialog
+          task={conceptTask}
+          lang={lang}
+          role={profile?.role ?? ''}
+          onClose={() => setConceptFor(null)}
+          onDone={() => {
+            setConceptFor(null)
+            finish(conceptTask)
           }}
         />
       )}

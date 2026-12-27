@@ -15,12 +15,13 @@ interface Props {
   onUpdate: (patch: Partial<Task>) => void
   onLater: (start?: Reason) => void
   onAgent: () => void
+  onConcept: () => void
   onToggle: () => void
   onDelete: () => void
   onClose: () => void
 }
 
-export function TaskPanel({ task, lang, onUpdate, onLater, onAgent, onToggle, onDelete, onClose }: Props) {
+export function TaskPanel({ task, lang, onUpdate, onLater, onAgent, onConcept, onToggle, onDelete, onClose }: Props) {
   const [explained, setExplained] = useState('')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
@@ -77,7 +78,17 @@ export function TaskPanel({ task, lang, onUpdate, onLater, onAgent, onToggle, on
 
       {!task.done && (
         <div className="panel-actions">
-          <button type="button" className="primary" onClick={onAgent}>
+          {task.link && (
+            <a className="btn primary" href={task.link} target="_blank" rel="noreferrer">
+              Open problem
+            </a>
+          )}
+          {task.kind === 'concept' && (
+            <button type="button" className="primary" onClick={onConcept}>
+              Learn in 5 min
+            </button>
+          )}
+          <button type="button" className={task.link || task.kind === 'concept' ? 'ghost' : 'primary'} onClick={onAgent}>
             {task.agent ? "✨ Open Pendy's work" : '✨ Let Pendy do it'}
           </button>
           <button type="button" className="later-btn" onClick={() => onLater()}>

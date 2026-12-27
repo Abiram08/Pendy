@@ -310,3 +310,81 @@ async def reminder_line(title: str, step: str, reward: str, lang: str) -> str:
         max_tokens=150,
         temperature=0.7,
     )
+
+
+# ---------- Today's 3 ----------
+
+async def pick_application(apps: list[dict], today: str) -> str | None:
+    """Prism chooses which open application to work on today."""
+    if not apps:
+        return None
+    if len(apps) == 1:
+        return apps[0]["id"]
+    options = {f"a{i}": f"{a['title']} (deadline: {a.get('due') or 'none given'})" for i, a in enumerate(apps[:20])}
+    answers = await sarvam.decide(
+        f"Today is {today}. A student has these unfinished job applications.",
+        {
+            "pick": {
+                "type": "choice",
+                "instructions": "Which ONE application should the student work on today? Prefer the nearest real deadline.",
+                "criteria": options,
+            }
+        },
+    )
+    choice = answers.get("pick", {}).get("choice")
+    index = int(choice[1:]) if isinstance(choice, str) and choice[1:].isdigit() else 0
+    return apps[min(index, len(apps) - 1)]["id"]
+
+
+async def plan_today(role: str, weak: list[str], app_title: str, coding_title: str, done_concepts: list[str], lang: str) -> dict:
+    schema = _obj(
+        {
+            "concept_title": STR,
+            "concept_topic": STR,
+            "why_application": STR,
+            "why_coding": STR,
+            "why_concept": STR,
+        }
+    )
+    return await sarvam.chat(
+        [
+            {"role": "system", "content": STYLE + " " + _lang_rule(lang)},
+            {
+                "role": "user",
+                "content": (
+                    f"A student preparing for '{role or 'software roles'}' placements keeps putting off practice. "
+                    f"Weak topics: {', '.join(weak) or 'not given'}. Concepts already done: {', '.join(done_concepts[-15:]) or 'none'}.\n"
+                    f"Today's application: {app_title or 'none'}. Today's coding problem: {coding_title}.\n"
+                    "Pick ONE small interview concept for today that takes about 5 minutes to learn, from their weak topics, "
+                    "not one already done. concept_title: short and specific, in English (e.g. 'BFS vs DFS: when to use which'). "
+                    "concept_topic: the weak topic it belongs to. "
+                    "why_application, why_coding, why_concept: one short encouraging line each saying why it is today's pick "
+                    "(empty why_application if there is no application)."
+                ),
+            },
+        ],
+        schema=schema,
+        reasoning="none",
+        max_tokens=600,
+    )
+
+
+async def explain_concept(title: str, topic: str, role: str, lang: str) -> dict:
+    schema = _obj({"explainer": STR, "example": STR, "interview_question": STR, "answer_hint": STR})
+    return await sarvam.chat(
+        [
+            {"role": "system", "content": STYLE + " " + _lang_rule(lang) + " Keep technical terms in English."},
+            {
+                "role": "user",
+                "content": (
+                    f"Teach a college student preparing for '{role or 'software'}' interviews this concept in about 5 minutes: "
+                    f"{title} (topic: {topic}).\n"
+                    "explainer: under 150 words, simple. example: one concrete example. "
+                    "interview_question: one question an interviewer might ask on it. answer_hint: 2-3 lines on how to answer."
+                ),
+            },
+        ],
+        schema=schema,
+        reasoning="none",
+        max_tokens=1200,
+    )

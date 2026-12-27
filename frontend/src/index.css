@@ -329,3 +329,17 @@ a.btn.primary { background: var(--ink); color: var(--paper); }
 .elig .meets .mark { color: var(--good); }
 .elig .does_not_meet { color: var(--warn); }
 .elig .unknown .mark { color: var(--muted); }
+
+/* Today's 3 */
+.today-card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 0.9rem 1.1rem; margin-bottom: 1.25rem; box-shadow: 0 1px 2px rgba(0,0,0,0.03); }
+.today-card h3 { font-size: 1rem; margin: 0; }
+.today-card .row { margin: 0 0 0.4rem; }
+.today-card .bar { margin-bottom: 0.4rem; }
+.today-list { list-style: none; padding: 0; margin: 0; }
+.today-list li { display: flex; align-items: center; gap: 0.6rem; padding: 0.5rem 0; border-top: 1px solid var(--line); }
+.today-list li.done .link-plain { text-decoration: line-through; color: var(--muted); }
+.today-list .grow { display: flex; flex-direction: column; min-width: 0; }
+.today-label { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--accent-ink); font-weight: 700; width: 3rem; flex: none; }
+.link-plain { padding: 0; text-align: left; font-weight: 600; }
+a.btn.ghost { border: 1px solid var(--line); background: var(--card); color: var(--ink); }
+.lesson p { margin: 0.4rem 0; }
