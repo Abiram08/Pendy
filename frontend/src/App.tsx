@@ -5,18 +5,21 @@ import { LaterModal, type Reason } from './components/LaterModal'
 import { ScanDialog } from './components/ScanDialog'
 import { TaskPanel } from './components/TaskPanel'
 import { MicButton, Spinner, errorText } from './components/ui'
-import { getJSON, postJSON } from './lib/api'
-import { daysUntil, friendlyDate, parseLine } from './lib/dates'
+import { Celebrate, LevelBar, WinsView } from './components/Wins'
+import { getJSON, playBase64, postJSON } from './lib/api'
+import { daysUntil, friendlyDate, friendlyDateTime, parseLine } from './lib/dates'
 import { LANGS } from './lib/langs'
 import { newTask, usePref, useTasks, type Task, type Urgency } from './lib/store'
+import { useWins, type WinEntry } from './lib/wins'
 
-type View = 'focus' | 'today' | 'upcoming' | 'done'
+type View = 'focus' | 'today' | 'upcoming' | 'done' | 'wins'
 
 const VIEWS: { id: View; label: string }[] = [
   { id: 'focus', label: 'Everything' },
   { id: 'today', label: 'Today' },
   { id: 'upcoming', label: 'Upcoming' },
   { id: 'done', label: 'Done' },
+  { id: 'wins', label: 'Wins' },
 ]
 
 const CHEERS = [
@@ -33,6 +36,7 @@ function rank(t: Task): number {
 
 function inView(t: Task, view: View): boolean {
   const d = daysUntil(t.due)
+  if (view === 'wins') return false
   if (view === 'done') return t.done
   if (t.done) return false
   if (view === 'today') return (d !== null && d <= 0) || (t.urgency?.level ?? 0) >= 4
@@ -64,6 +68,8 @@ export default function App() {
   const [palette, setPalette] = useState(false)
   const [toast, setToast] = useState('')
   const [busy, setBusy] = useState('')
+  const wins = useWins()
+  const [celebrate, setCelebrate] = useState<{ entry: WinEntry; reward?: string } | null>(null)
   const [health, setHealth] = useState<{ key_set: boolean; dubbing: boolean } | null>(null)
   const input = useRef<HTMLInputElement>(null)
 
@@ -76,21 +82,41 @@ export default function App() {
     window.setTimeout(() => setToast(''), 3500)
   }, [])
 
-  // Nudge at if-then plan times while the tab is open.
+  // Spoken reminders while the tab is open. Missed ones from the last 6 hours fire on load.
+  const fire = useCallback(
+    async (t: Task) => {
+      update(t.id, { reminded: t.remindAt })
+      const late = Date.now() - new Date(t.remindAt!).getTime() > 6 * 3600000
+      if (late) return
+      const hint = t.reward ? `Finish it and you get ${t.reward}` : 'Just start with one small step.'
+      if ('Notification' in window && Notification.permission === 'granted') new Notification(`⏰ ${t.title}`, { body: hint })
+      flash(`⏰ Time for: ${t.title}`)
+      try {
+        const r = await postJSON<{ text: string; audio: string }>('/api/remind', {
+          title: t.title,
+          step: t.plan?.first_action ?? t.steps?.step ?? t.firstStep ?? '',
+          reward: t.reward ?? '',
+          lang,
+        })
+        playBase64(r.audio)
+        flash(r.text)
+      } catch {
+        /* the visual reminder already showed */
+      }
+    },
+    [update, lang, flash],
+  )
+
   useEffect(() => {
     const timers = tasks
-      .filter((t) => t.plan && !t.done)
+      .filter((t) => t.remindAt && !t.done && t.reminded !== t.remindAt)
       .map((t) => {
-        const ms = new Date(t.plan!.when).getTime() - Date.now()
-        if (ms <= 0 || ms > 86400000) return 0
-        return window.setTimeout(() => {
-          const body = t.plan!.plan
-          if ('Notification' in window && Notification.permission === 'granted') new Notification(`Pendy: ${t.title}`, { body })
-          flash(`It's time: ${body}`)
-        }, ms)
+        const ms = new Date(t.remindAt!).getTime() - Date.now()
+        if (ms > 86400000) return 0
+        return window.setTimeout(() => void fire(t), Math.max(ms, 1500))
       })
     return () => timers.forEach(clearTimeout)
-  }, [tasks, flash])
+  }, [tasks, fire])
 
   const visible = useMemo(
     () => tasks.filter((t) => inView(t, view)).sort((a, b) => rank(a) - rank(b)),
@@ -111,9 +137,21 @@ export default function App() {
       .catch(() => undefined)
   }
 
+  function askToNotify() {
+    if ('Notification' in window && Notification.permission === 'default') void Notification.requestPermission()
+  }
+
+  function finish(t: Task) {
+    update(t.id, { done: true })
+    const entry = wins.award('done', t)
+    if (entry) setCelebrate({ entry, reward: t.reward })
+    else flash(CHEERS[Math.floor(Math.random() * CHEERS.length)])
+  }
+
   function addFromLine(raw: string) {
     const parsed = parseLine(raw)
     if (!parsed.title) return
+    if (parsed.remindAt) askToNotify()
     const t = newTask(parsed)
     add(t)
     score(t)
@@ -134,8 +172,8 @@ export default function App() {
   }
 
   function toggle(t: Task) {
-    update(t.id, { done: !t.done })
-    if (!t.done) flash(CHEERS[Math.floor(Math.random() * CHEERS.length)])
+    if (t.done) update(t.id, { done: false })
+    else finish(t)
   }
 
   const commands: Command[] = [
@@ -163,11 +201,11 @@ export default function App() {
         return
       }
       if (e.key === 'Escape') {
-        if (palette || later || scan || dub) return
+        if (palette || later || scan || dub || celebrate) return
         setSelected(null)
         return
       }
-      if (typing || palette || later || scan || dub || e.ctrlKey || e.metaKey || e.altKey) return
+      if (typing || palette || later || scan || dub || celebrate || e.ctrlKey || e.metaKey || e.altKey) return
       const k = e.key.toLowerCase()
       const idx = visible.findIndex((t) => t.id === selected)
       if (e.key === '/') {
@@ -198,12 +236,15 @@ export default function App() {
           Pendy
         </div>
         <p className="tagline">Start the task you keep putting off.</p>
+        <button type="button" className="levelbar-btn" onClick={() => setView('wins')} aria-label="Your wins">
+          <LevelBar wins={wins} />
+        </button>
         <ul className="views">
           {VIEWS.map((v) => (
             <li key={v.id}>
               <button type="button" className={view === v.id ? 'active' : ''} onClick={() => setView(v.id)}>
                 {v.label}
-                <span className="count">{tasks.filter((t) => inView(t, v.id)).length}</span>
+                <span className="count">{v.id === 'wins' ? `✨${wins.sparks}` : tasks.filter((t) => inView(t, v.id)).length}</span>
               </button>
             </li>
           ))}
@@ -241,6 +282,9 @@ export default function App() {
         <h1>{VIEWS.find((v) => v.id === view)?.label}</h1>
         <p className="date">{new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
 
+        {view === 'wins' && <WinsView wins={wins} tasks={tasks} />}
+        {view !== 'wins' && (
+          <>
         <form
           className="composer"
           onSubmit={(e) => {
@@ -273,6 +317,7 @@ export default function App() {
           {text.trim() ? (
             <>
               {preview.due && <span className="chip">📅 {friendlyDate(preview.due)}</span>}
+              {preview.remindAt && <span className="chip">⏰ {friendlyDateTime(preview.remindAt)}</span>}
               {preview.tags.map((t) => (
                 <span key={t} className="chip">
                   #{t}
@@ -284,7 +329,7 @@ export default function App() {
             <Spinner label={busy} />
           ) : (
             <span className="muted">
-              <code>@friday</code> sets a date, <code>#tag</code> files it, <code>/</code> opens commands, 🎙 speak in any language
+              <code>@friday</code> sets a date, <code>5pm</code> a spoken reminder, <code>#tag</code> files it, <code>/</code> opens commands, 🎙 speak in any language
             </span>
           )}
         </p>
@@ -316,6 +361,8 @@ export default function App() {
                     <span className="task-meta">
                       {t.due && <span className={`due ${(daysUntil(t.due) ?? 1) < 0 ? 'late' : ''}`}>{friendlyDate(t.due)}</span>}
                       {t.urgency && !t.done && <span className={`urgency u${t.urgency.level}`}>{t.urgency.label}</span>}
+                      {t.remindAt && !t.done && <span className="tag">⏰ {friendlyDateTime(t.remindAt)}</span>}
+                      {t.reward && <span className="tag">{t.done ? '🔓' : '🔒'} {t.reward}</span>}
                       {t.source && <span className="tag">📄 scanned</span>}
                       {t.draft && <span className="tag">✎ draft</span>}
                       {t.plan && <span className="tag">◷ planned</span>}
@@ -338,13 +385,18 @@ export default function App() {
           </section>
         ))}
         {tasks.length > 0 && visible.length === 0 && <p className="muted pad">Nothing here. Enjoy it.</p>}
+          </>
+        )}
       </main>
 
       {current && (
         <TaskPanel
           task={current}
           lang={lang}
-          onUpdate={(p) => update(current.id, p)}
+          onUpdate={(p) => {
+            if (p.remindAt) askToNotify()
+            update(current.id, p)
+          }}
           onLater={(start) => setLater({ id: current.id, start })}
           onToggle={() => toggle(current)}
           onDelete={() => {
@@ -363,9 +415,12 @@ export default function App() {
           onClose={() => setLater(null)}
           onUpdate={(p) => update(laterTask.id, p)}
           onDone={() => {
-            update(laterTask.id, { done: true })
             setLater(null)
-            flash(CHEERS[0])
+            finish(laterTask)
+          }}
+          onAward={(kind) => {
+            const e = wins.award(kind, laterTask)
+            if (e) flash(`+${e.points} ✨ ${kind === 'plan' ? 'Planned. ' : 'You started. '}That counts.`)
           }}
         />
       )}
@@ -382,6 +437,7 @@ export default function App() {
           }}
         />
       )}
+      {celebrate && <Celebrate entry={celebrate.entry} reward={celebrate.reward} wins={wins} onClose={() => setCelebrate(null)} />}
       {dub && <DubDialog lang={lang} onClose={() => setDub(false)} />}
       {palette && <CommandPalette commands={commands} onClose={() => setPalette(false)} />}
       {toast && (

@@ -36,15 +36,34 @@ export function parseDateWord(word: string, now = new Date()): string | null {
 export interface ParsedLine {
   title: string
   due?: string
+  remindAt?: string
   tags: string[]
 }
 
-/** Editor syntax: "- [ ] Pay fees @friday #college" */
+/** "5pm", "5:30pm", "17:00" -> "17:00" */
+export function parseTime(word: string): string | null {
+  const m = word.toLowerCase().replace(/^@/, '').match(/^(\d{1,2})(?::(\d{2}))?(am|pm)?$/)
+  if (!m || (!m[2] && !m[3])) return null
+  let h = Number(m[1])
+  const min = Number(m[2] ?? 0)
+  if (m[3] === 'pm' && h < 12) h += 12
+  if (m[3] === 'am' && h === 12) h = 0
+  if (h > 23 || min > 59) return null
+  return `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`
+}
+
+/** Editor syntax: "- [ ] Pay fees @friday 5pm #college" */
 export function parseLine(raw: string): ParsedLine {
   let due: string | undefined
+  let time: string | undefined
   const tags: string[] = []
   const words = raw.replace(/^\s*-?\s*\[\s?\]\s*/, '').split(/\s+/)
   const kept = words.filter((w) => {
+    const t = parseTime(w)
+    if (t && (w.startsWith('@') || /[ap]m$/i.test(w))) {
+      time = t
+      return false
+    }
     if (w.startsWith('@') && w.length > 1) {
       const d = parseDateWord(w)
       if (d) {
@@ -58,7 +77,13 @@ export function parseLine(raw: string): ParsedLine {
     }
     return true
   })
-  return { title: kept.join(' ').trim(), due, tags }
+  let remindAt: string | undefined
+  if (time) {
+    let day = due ?? todayISO()
+    if (!due && `${day}T${time}` < `${todayISO()}T${new Date().toTimeString().slice(0, 5)}`) day = todayISO(addDays(new Date(), 1))
+    remindAt = `${day}T${time}`
+  }
+  return { title: kept.join(' ').trim(), due, remindAt, tags }
 }
 
 export function friendlyDate(iso?: string): string {
@@ -77,4 +102,11 @@ export function friendlyDate(iso?: string): string {
 export function daysUntil(iso?: string): number | null {
   if (!iso) return null
   return Math.round((new Date(`${iso}T00:00:00`).getTime() - new Date(`${todayISO()}T00:00:00`).getTime()) / 86400000)
+}
+
+export function friendlyDateTime(local?: string): string {
+  if (!local) return ''
+  const [d, t] = local.split('T')
+  const time = new Date(`${d}T${t}`).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+  return `${friendlyDate(d).replace(' · overdue', '')} ${time}`
 }

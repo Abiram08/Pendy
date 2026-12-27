@@ -31,6 +31,12 @@ export interface Task {
   done: boolean
   createdAt: number
   laterCount: number
+  /** What the person gives themselves when it's done. */
+  reward?: string
+  /** Local datetime "YYYY-MM-DDTHH:MM" for a spoken reminder. */
+  remindAt?: string
+  /** The remindAt value that has already fired. */
+  reminded?: string
   urgency?: Urgency
   source?: Source
   firstStep?: string

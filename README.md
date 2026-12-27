@@ -22,6 +22,12 @@ You add a task by typing, speaking (in 11 languages) or scanning the paper. When
 | I don't feel like it | Starts a **10-minute session** with a spoken pep line, then a **voice check-in**. |
 | Not today | Asks **exactly when and where**, and turns it into an if-then plan with a calendar file. |
 
+### Reminders that talk, and a reason to win
+
+- **Spoken reminders.** Type `Pay fees @friday 5pm` or set a time in the task panel. At that time Pendy shows a notification and says a short nudge out loud in your language (Sarvam 105B writes it, Bulbul speaks it). An if-then plan sets its reminder automatically.
+- **Sparks.** You earn points for moving, not only for finishing: start a task +5, make a plan +3, finish +10, before the deadline +5, plus +5 for each time you'd pushed it to Later (up to 3). Points build levels (Starter to Legend) and a daily streak.
+- **Your own reward.** Give a task a treat ("When I finish, I get ☕ a chai break"). It stays locked until you're done, Pendy reminds you of it when you're stalling, and finishing unlocks it with a small celebration. This is temptation bundling: pairing a task you avoid with something you want ([Milkman et al., 2014](https://doi.org/10.1287/mnsc.2013.1784)).
+
 You can also say the reason in your own words, in any language, and Pendy works out which of the four it is.
 
 ### The main flow (try it on the live link)

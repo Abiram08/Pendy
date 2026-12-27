@@ -325,3 +325,26 @@ async def if_then_plan(title: str, when: str, where: str, lang: str) -> dict:
         reasoning="none",
         max_tokens=400,
     )
+
+
+# ---------- Reminders ----------
+
+async def reminder_line(title: str, step: str, reward: str, lang: str) -> str:
+    extra = f"Their first tiny step: {step}. " if step else ""
+    extra += f"When they finish they get: {reward}. Mention it." if reward else ""
+    return await sarvam.chat(
+        [
+            {"role": "system", "content": STYLE + " " + _lang_rule(lang)},
+            {
+                "role": "user",
+                "content": (
+                    f"It is reminder time for the task: {title}. {extra}\n"
+                    "Say one or two short, friendly spoken sentences that nudge them to start right now. No emojis."
+                ),
+            },
+        ],
+        model=config.CHAT_MODEL_FAST,
+        reasoning=None,
+        max_tokens=150,
+        temperature=0.7,
+    )

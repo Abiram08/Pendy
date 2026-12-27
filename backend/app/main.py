@@ -68,6 +68,11 @@ class PlanIn(TaskIn):
     where: str = Field(default="", max_length=200)
 
 
+class RemindIn(TaskIn):
+    step: str = Field(default="", max_length=500)
+    reward: str = Field(default="", max_length=120)
+
+
 class TranslateIn(BaseModel):
     text: str = Field(max_length=6000)
     target: str
@@ -178,6 +183,13 @@ async def later_checkin(
 @app.post("/api/later/plan", dependencies=[Depends(limit("ai"))])
 async def later_plan(body: PlanIn):
     return await brain.if_then_plan(body.title, body.when, body.where, _lang(body.lang))
+
+
+@app.post("/api/remind", dependencies=[Depends(limit("voice"))])
+async def remind(body: RemindIn):
+    lang = _lang(body.lang)
+    text = await brain.reminder_line(body.title, body.step, body.reward, lang)
+    return {"text": text, "audio": await sarvam.text_to_speech(text, lang)}
 
 
 # ---------- Voice and language ----------

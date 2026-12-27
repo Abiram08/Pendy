@@ -1,0 +1,176 @@
+import { useState } from 'react'
+import type { Task } from '../lib/store'
+import { REWARD_IDEAS, type Unlocked, type WinEntry, type useWins } from '../lib/wins'
+import { Modal } from './ui'
+
+type WinsState = ReturnType<typeof useWins>
+
+export function LevelBar({ wins }: { wins: WinsState }) {
+  const { level, sparks, streak } = wins
+  return (
+    <div className="levelbar" title={`${sparks} sparks`}>
+      <div className="level-row">
+        <span>
+          <b>Lv {level.number}</b> {level.name}
+        </span>
+        <span className="streak">{streak > 0 ? `🔥 ${streak} day${streak > 1 ? 's' : ''}` : '🔥 0'}</span>
+      </div>
+      <div className="bar">
+        <span style={{ width: `${(level.into / level.need) * 100}%` }} />
+      </div>
+      <small className="muted">
+        ✨ {sparks} sparks{!level.max && ` · ${level.need - level.into} to next level`}
+      </small>
+    </div>
+  )
+}
+
+export function Celebrate({
+  entry,
+  reward,
+  wins,
+  onClose,
+}: {
+  entry: WinEntry
+  reward?: string
+  wins: WinsState
+  onClose: () => void
+}) {
+  return (
+    <Modal onClose={onClose} label="Task done">
+      <div className="celebrate">
+        <div className="burst" aria-hidden>
+          {Array.from({ length: 14 }, (_, i) => (
+            <span key={i} style={{ '--i': i } as React.CSSProperties} />
+          ))}
+        </div>
+        <p className="eyebrow">Done · {entry.title}</p>
+        <div className="big-points">+{entry.points} ✨</div>
+        <ul className="why">
+          {entry.why.map((w) => (
+            <li key={w}>{w}</li>
+          ))}
+        </ul>
+        {reward ? (
+          <div className="reward-card unlocked">
+            <span className="lock">🔓</span>
+            <span>
+              <small>You earned it</small>
+              <b>{reward}</b>
+              <small>Go enjoy it. No guilt.</small>
+            </span>
+          </div>
+        ) : (
+          <p className="muted small">Tip: give your next task a reward. You'll want to finish it.</p>
+        )}
+        <LevelBar wins={wins} />
+        <button type="button" className="primary" onClick={onClose}>
+          Nice. What's next?
+        </button>
+      </div>
+    </Modal>
+  )
+}
+
+export function RewardPicker({ task, onChange }: { task: Task; onChange: (reward: string | undefined) => void }) {
+  const [custom, setCustom] = useState('')
+  if (task.reward)
+    return (
+      <div className={`reward-card ${task.done ? 'unlocked' : ''}`}>
+        <span className="lock">{task.done ? '🔓' : '🔒'}</span>
+        <span>
+          <small>{task.done ? 'You earned' : 'When you finish, you get'}</small>
+          <b>{task.reward}</b>
+        </span>
+        {!task.done && (
+          <button type="button" className="link" onClick={() => onChange(undefined)}>
+            change
+          </button>
+        )}
+      </div>
+    )
+  return (
+    <div className="reward-pick">
+      <p className="muted small">When I finish this, I get…</p>
+      <div className="chips">
+        {REWARD_IDEAS.map((r) => (
+          <button type="button" key={r} className="chip-btn" onClick={() => onChange(r)}>
+            {r}
+          </button>
+        ))}
+      </div>
+      <form
+        className="row"
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (custom.trim()) onChange(`🎁 ${custom.trim()}`)
+        }}
+      >
+        <input value={custom} onChange={(e) => setCustom(e.target.value)} placeholder="or your own: biryani with friends" maxLength={80} />
+        <button type="submit" className="ghost" disabled={!custom.trim()}>
+          Set
+        </button>
+      </form>
+    </div>
+  )
+}
+
+const KIND_LABEL = { start: 'Started', plan: 'Planned', done: 'Finished' } as const
+
+export function WinsView({ wins, tasks }: { wins: WinsState; tasks: Task[] }) {
+  const week = Date.now() - 7 * 86400000
+  const doneWeek = wins.log.filter((e) => e.kind === 'done' && e.at >= week).length
+  const rescued = tasks.filter((t) => t.done && t.laterCount > 0).length
+  const recent = [...wins.log].reverse().slice(0, 12)
+  return (
+    <div className="wins">
+      <LevelBar wins={wins} />
+      <div className="stats">
+        <div>
+          <b>{wins.sparks}</b>
+          <span>sparks</span>
+        </div>
+        <div>
+          <b>{wins.streak}</b>
+          <span>day streak</span>
+        </div>
+        <div>
+          <b>{doneWeek}</b>
+          <span>done this week</span>
+        </div>
+        <div>
+          <b>{rescued}</b>
+          <span>rescued from Later</span>
+        </div>
+      </div>
+      <p className="muted small">
+        Start a task +5 · make a plan +3 · finish +10 · before the deadline +5 · each time you'd pushed it to Later, +5 more (up to 3).
+      </p>
+      <h3 className="section">Rewards you've earned</h3>
+      {wins.rewards.length === 0 ? (
+        <p className="muted">None yet. Add a reward to a task, then finish it.</p>
+      ) : (
+        <ul className="chips">
+          {[...wins.rewards].reverse().map((r: Unlocked) => (
+            <li key={r.at} title={r.title}>
+              {r.reward}
+            </li>
+          ))}
+        </ul>
+      )}
+      <h3 className="section">Recent wins</h3>
+      {recent.length === 0 ? (
+        <p className="muted">Start any task to earn your first sparks.</p>
+      ) : (
+        <ul className="plain log">
+          {recent.map((e) => (
+            <li key={e.at}>
+              <span className="muted">{KIND_LABEL[e.kind]}</span> {e.title}
+              <b className="pts">+{e.points}</b>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}

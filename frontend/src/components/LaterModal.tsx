@@ -22,13 +22,19 @@ interface Props {
   onClose: () => void
   onUpdate: (patch: Partial<Task> | ((t: Task) => Partial<Task>)) => void
   onDone: () => void
+  onAward: (kind: 'start' | 'plan') => void
+}
+
+function RewardNudge({ task }: { task: Task }) {
+  if (!task.reward) return null
+  return <p className="reward-nudge">🔒 Finish it and you get <b>{task.reward}</b></p>
 }
 
 function context(task: Task): string {
   return task.source ? `${task.source.summary}\n\n${task.source.text}` : ''
 }
 
-export function LaterModal({ task, lang, start, onClose, onUpdate, onDone }: Props) {
+export function LaterModal({ task, lang, start, onClose, onUpdate, onDone, onAward }: Props) {
   const [stage, setStage] = useState<'pause' | 'why' | Reason>(start ?? 'pause')
   const [ready, setReady] = useState(false)
   const counted = useRef(false)
@@ -72,10 +78,10 @@ export function LaterModal({ task, lang, start, onClose, onUpdate, onDone }: Pro
       )}
 
       {stage === 'why' && <WhyStage lang={lang} onPick={choose} />}
-      {stage === 'too_big' && <TooBig task={task} lang={lang} onUpdate={onUpdate} onDone={onDone} />}
-      {stage === 'dont_know' && <DontKnow task={task} lang={lang} onUpdate={onUpdate} onDone={onDone} />}
-      {stage === 'dont_feel' && <Session task={task} lang={lang} onDone={onDone} onClose={onClose} />}
-      {stage === 'not_today' && <NotToday task={task} lang={lang} onUpdate={onUpdate} onClose={onClose} />}
+      {stage === 'too_big' && <TooBig task={task} lang={lang} onUpdate={onUpdate} onDone={onDone} onAward={onAward} />}
+      {stage === 'dont_know' && <DontKnow task={task} lang={lang} onUpdate={onUpdate} onDone={onDone} onAward={onAward} />}
+      {stage === 'dont_feel' && <Session task={task} lang={lang} onDone={onDone} onClose={onClose} onAward={onAward} />}
+      {stage === 'not_today' && <NotToday task={task} lang={lang} onUpdate={onUpdate} onClose={onClose} onAward={onAward} />}
       {stage !== 'pause' && stage !== 'why' && (
         <button type="button" className="link back" onClick={() => setStage('why')}>
           ← a different reason
@@ -140,7 +146,7 @@ function WhyStage({ lang, onPick }: { lang: string; onPick: (r: Reason) => void 
 
 const DREAD = ['😌', '🙂', '😐', '😟', '😫']
 
-function TooBig({ task, lang, onUpdate, onDone }: Omit<Props, 'onClose' | 'start'>) {
+function TooBig({ task, lang, onUpdate, onDone, onAward }: Omit<Props, 'onClose' | 'start'>) {
   const [dread, setDread] = useState(3)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
@@ -174,6 +180,7 @@ function TooBig({ task, lang, onUpdate, onDone }: Omit<Props, 'onClose' | 'start
   return (
     <div>
       <h2>Let's make it small.</h2>
+      <RewardNudge task={task} />
       <label className="dread">
         <span>How much are you dreading it?</span>
         <input type="range" min={1} max={5} value={dread} onChange={(e) => setDread(Number(e.target.value))} />
@@ -191,7 +198,14 @@ function TooBig({ task, lang, onUpdate, onDone }: Omit<Props, 'onClose' | 'start
           <div className="row wrap">
             <ReadAloud text={`${steps.step}. ${steps.why}`} lang={lang} />
             {timer === null ? (
-              <button type="button" className="primary" onClick={() => setTimer(120)}>
+              <button
+                type="button"
+                className="primary"
+                onClick={() => {
+                  setTimer(120)
+                  onAward('start')
+                }}
+              >
                 ▶ Start 2 minutes
               </button>
             ) : timer > 0 ? (
@@ -223,7 +237,7 @@ function TooBig({ task, lang, onUpdate, onDone }: Omit<Props, 'onClose' | 'start
 
 // ---------- I don't know how ----------
 
-function DontKnow({ task, lang, onUpdate, onDone }: Omit<Props, 'onClose' | 'start'>) {
+function DontKnow({ task, lang, onUpdate, onDone, onAward }: Omit<Props, 'onClose' | 'start'>) {
   const [questions, setQuestions] = useState<Question[] | null>(task.questions ?? null)
   const [answers, setAnswers] = useState<Record<string, string>>(task.answers ?? {})
   const [draftLang, setDraftLang] = useState('en-IN')
@@ -265,6 +279,7 @@ function DontKnow({ task, lang, onUpdate, onDone }: Omit<Props, 'onClose' | 'sta
         lang: draftLang,
       })
       onUpdate({ draft, check: undefined })
+      onAward('start')
       setBusy('Double-checking dates and amounts')
       const check = await runCheck({ ...task, answers }, draft.body)
       onUpdate({ check })
@@ -328,7 +343,19 @@ function DontKnow({ task, lang, onUpdate, onDone }: Omit<Props, 'onClose' | 'sta
 
 // ---------- I don't feel like it ----------
 
-function Session({ task, lang, onDone, onClose }: { task: Task; lang: string; onDone: () => void; onClose: () => void }) {
+function Session({
+  task,
+  lang,
+  onDone,
+  onClose,
+  onAward,
+}: {
+  task: Task
+  lang: string
+  onDone: () => void
+  onClose: () => void
+  onAward: Props['onAward']
+}) {
   const [pep, setPep] = useState('')
   const [left, setLeft] = useState(600)
   const [running, setRunning] = useState(false)
@@ -384,13 +411,21 @@ function Session({ task, lang, onDone, onClose }: { task: Task; lang: string; on
   return (
     <div className="session">
       <h2>Just 10 minutes. You can stop after.</h2>
+      <RewardNudge task={task} />
       {pep ? <p className="pep">“{pep}”</p> : !err && <Spinner label="Pendy is getting ready" />}
       <div className={`timer ${running ? 'running' : ''}`}>
         {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}
       </div>
       <div className="row center">
         {left > 0 && !ended && (
-          <button type="button" className="primary" onClick={() => setRunning(!running)}>
+          <button
+            type="button"
+            className="primary"
+            onClick={() => {
+              if (!running) onAward('start')
+              setRunning(!running)
+            }}
+          >
             {running ? 'Pause' : left === 600 ? '▶ Start 10 minutes' : '▶ Resume'}
           </button>
         )}
@@ -487,7 +522,19 @@ function icsFile(task: Task, when: string, plan: string) {
   URL.revokeObjectURL(url)
 }
 
-function NotToday({ task, lang, onUpdate, onClose }: { task: Task; lang: string; onUpdate: Props['onUpdate']; onClose: () => void }) {
+function NotToday({
+  task,
+  lang,
+  onUpdate,
+  onClose,
+  onAward,
+}: {
+  task: Task
+  lang: string
+  onUpdate: Props['onUpdate']
+  onClose: () => void
+  onAward: Props['onAward']
+}) {
   const [when, setWhen] = useState(task.plan?.when ?? tomorrowAt10())
   const [where, setWhere] = useState('')
   const [busy, setBusy] = useState(false)
@@ -505,7 +552,12 @@ function NotToday({ task, lang, onUpdate, onClose }: { task: Task; lang: string;
         where,
         lang,
       })
-      onUpdate({ plan: { ...r, when }, due: task.due && task.due < when.slice(0, 10) ? task.due : when.slice(0, 10) })
+      onUpdate({
+        plan: { ...r, when },
+        remindAt: when,
+        due: task.due && task.due < when.slice(0, 10) ? task.due : when.slice(0, 10),
+      })
+      onAward('plan')
       if ('Notification' in window && Notification.permission === 'default') void Notification.requestPermission()
     } catch (e) {
       setErr(errorText(e))
@@ -544,7 +596,7 @@ function NotToday({ task, lang, onUpdate, onClose }: { task: Task; lang: string;
               Deal. See you then
             </button>
           </div>
-          <p className="muted small">Pendy will also nudge you here if this tab is open at that time.</p>
+          <p className="muted small">Pendy will say it out loud at that time if this tab is open. The calendar file works even when it isn't.</p>
         </div>
       )}
     </div>

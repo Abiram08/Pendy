@@ -6,6 +6,7 @@ import type { Task } from '../lib/store'
 import { CheckResult, DraftEditor } from './DraftEditor'
 import type { Reason } from './LaterModal'
 import { ErrorNote, ReadAloud, Spinner, errorText } from './ui'
+import { RewardPicker } from './Wins'
 
 interface Props {
   task: Task
@@ -59,6 +60,18 @@ export function TaskPanel({ task, lang, onUpdate, onLater, onToggle, onDelete, o
           </span>
         ))}
       </div>
+
+      <label className="remind">
+        <span>⏰ Remind me (spoken)</span>
+        <input
+          type="datetime-local"
+          value={task.remindAt ?? ''}
+          onChange={(e) => onUpdate({ remindAt: e.target.value || undefined, reminded: undefined })}
+          aria-label="Reminder time"
+        />
+      </label>
+
+      <RewardPicker task={task} onChange={(reward) => onUpdate({ reward })} />
 
       {!task.done && (
         <div className="panel-actions">
