@@ -47,7 +47,7 @@ Pendy never sends, submits or applies for you. It gets everything ready; you rev
 
 1. **Set up your profile** and click **Use the sample student**.
 2. **Add a job post** and click **use sample PDF** (a fictional internship at "Nimbus Ledger Technologies", due 8 January 2027).
-3. Pendy reads it and shows: deadline 8 January; B.Tech IT 2027 meets the branch and batch rule; CGPA 7.8 meets 7.0; "full time May to July" is not in the resume; Docker is missing.
+3. Pendy reads it. With the sample data you should see: deadline 8 January; B.Tech IT 2027 meets the branch and batch rule; CGPA 7.8 meets 7.0; "full time May to July" is not in the resume; Docker is missing.
 4. The agent asks only for what it lacks, such as your college name in the subject line or your availability, answered by voice in Tamil.
 5. It writes a cover letter under 250 words, the second check passes, and the email to the post's address is ready with the exact subject format.
 6. Today's 3 shows that application, a graphs problem and a 5-minute concept. Try the voice mock.
