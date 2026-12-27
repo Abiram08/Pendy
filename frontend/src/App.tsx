@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { AgentRun } from './components/AgentRun'
 import { CommandPalette, type Command } from './components/CommandPalette'
 import { DubDialog } from './components/DubDialog'
 import { LaterModal, type Reason } from './components/LaterModal'
@@ -56,6 +57,12 @@ function group(t: Task): string {
   return 'Later on'
 }
 
+const EXAMPLES = [
+  'Write a leave letter to my HOD for 2-3 January, my sister is getting married',
+  'Split the ₹2,340 electricity bill between 3 roommates and message them',
+  'Make a study plan for my maths exam on 10 January',
+]
+
 const GROUP_ORDER = ['Overdue', 'Today', 'This week', 'Later on', 'Anytime', 'Done']
 
 export default function App() {
@@ -64,6 +71,7 @@ export default function App() {
   const [view, setView] = usePref<View>('view', 'focus')
   const [text, setText] = useState('')
   const [selected, setSelected] = useState<string | null>(null)
+  const [agentFor, setAgentFor] = useState<string | null>(null)
   const [later, setLater] = useState<{ id: string; start?: Reason } | null>(null)
   const [scan, setScan] = useState<null | { sample?: boolean }>(null)
   const [dub, setDub] = useState(false)
@@ -155,6 +163,7 @@ export default function App() {
 
   const current = tasks.find((t) => t.id === selected) ?? null
   const laterTask = tasks.find((t) => t.id === later?.id) ?? null
+  const agentTask = tasks.find((t) => t.id === agentFor) ?? null
 
   function score(t: Task) {
     postJSON<Urgency>('/api/urgency', { title: t.title, due: t.due ?? '', context: t.tags.join(' ') })
@@ -173,7 +182,7 @@ export default function App() {
     else flash(CHEERS[Math.floor(Math.random() * CHEERS.length)])
   }
 
-  function addFromLine(raw: string) {
+  function addFromLine(raw: string, doIt = false) {
     const parsed = parseLine(raw)
     if (!parsed.title) return
     if (parsed.remindAt) askToNotify()
@@ -181,6 +190,12 @@ export default function App() {
     add(t)
     score(t)
     setText('')
+    if (doIt) setAgentFor(t.id)
+  }
+
+  function addMany(items: Partial<Task>[]) {
+    for (const item of items) if (item.title) add(newTask({ ...item, title: item.title }))
+    if (items.some((i) => i.remindAt)) askToNotify()
   }
 
   async function addFromVoice(said: string) {
@@ -202,7 +217,8 @@ export default function App() {
   }
 
   const commands: Command[] = [
-    { id: 'new', label: 'New task', hint: 'N', run: () => input.current?.focus() },
+    { id: 'new', label: 'New task, or tell Pendy what to do', hint: 'N', run: () => input.current?.focus() },
+    ...(current && !current.done ? [{ id: 'agent', label: `Let Pendy do it (${current.title})`, hint: 'D', run: () => setAgentFor(current.id) }] : []),
     { id: 'scan', label: 'Scan a notice, form or bill', hint: 'S', run: () => setScan({}) },
     { id: 'sample', label: 'Try the sample scholarship notice', run: () => setScan({ sample: true }) },
     ...(current && !current.done
@@ -226,11 +242,11 @@ export default function App() {
         return
       }
       if (e.key === 'Escape') {
-        if (palette || later || scan || dub || celebrate) return
+        if (palette || later || scan || dub || celebrate || agentFor) return
         setSelected(null)
         return
       }
-      if (typing || palette || later || scan || dub || celebrate || e.ctrlKey || e.metaKey || e.altKey) return
+      if (typing || palette || later || scan || dub || celebrate || agentFor || e.ctrlKey || e.metaKey || e.altKey) return
       const k = e.key.toLowerCase()
       const idx = visible.findIndex((t) => t.id === selected)
       if (e.key === '/') {
@@ -243,6 +259,7 @@ export default function App() {
       else if (k === 'j' || e.key === 'ArrowDown') setSelected(visible[Math.min(idx + 1, visible.length - 1)]?.id ?? null)
       else if (k === 'k' || e.key === 'ArrowUp') setSelected(visible[Math.max(idx - 1, 0)]?.id ?? null)
       else if (k === 'l' && current && !current.done) setLater({ id: current.id })
+      else if (k === 'd' && current && !current.done) setAgentFor(current.id)
       else if (k === 'x' && current) toggle(current)
     }
     window.addEventListener('keydown', onKey)
@@ -260,7 +277,7 @@ export default function App() {
           </span>
           Pendy
         </div>
-        <p className="tagline">Start the task you keep putting off.</p>
+        <p className="tagline">Your agent for the tasks you keep putting off.</p>
         <div className="buddy">
           <Mascot mood={mood} />
           <p className="bubble">{moodLine(mood, overdue?.title)}</p>
@@ -336,11 +353,20 @@ export default function App() {
               }
               setText(e.target.value)
             }}
-            onKeyDown={(e) => e.key === 'Escape' && input.current?.blur()}
-            placeholder="Pay the electricity bill @friday #home"
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') input.current?.blur()
+              if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+                e.preventDefault()
+                addFromLine(text, true)
+              }
+            }}
+            placeholder="Write a leave letter to my HOD for Jan 2-3 @friday"
             aria-label="New task"
           />
           <MicButton lang={lang} compact onText={addFromVoice} />
+          <button type="button" className="primary do-it" disabled={!text.trim()} onClick={() => addFromLine(text, true)} title="Ctrl+Enter">
+            ✨ Do it
+          </button>
         </form>
         <p className="composer-hint">
           {text.trim() ? (
@@ -352,13 +378,13 @@ export default function App() {
                   #{t}
                 </span>
               ))}
-              <span className="muted">Enter to add</span>
+              <span className="muted">Enter adds it to your list · Ctrl+Enter or ✨ Do it and Pendy does it</span>
             </>
           ) : busy ? (
             <Spinner label={busy} />
           ) : (
             <span className="muted">
-              <code>@friday</code> sets a date, <code>5pm</code> a spoken reminder, <code>#tag</code> files it, <code>/</code> opens commands, 🎙 speak in any language
+              Tell Pendy what needs doing and press <b>✨ Do it</b>, or Enter to just add it. <code>@friday</code> date, <code>5pm</code> spoken reminder, <code>#tag</code>, <code>/</code> commands, 🎙 any language
             </span>
           )}
         </p>
@@ -367,11 +393,18 @@ export default function App() {
           <div className="empty-state">
             <h2>What have you been putting off?</h2>
             <p className="muted">
-              Type it above, say it, or scan the notice that's been sitting on your table. When you're about to press
-              <b> Later</b>, Pendy asks why and helps with exactly that.
+              Tell Pendy, and it does the work: asks what it needs (in your language), writes the letter or message,
+              checks it, and sets your reminders. You just make the final click.
             </p>
+            <div className="examples">
+              {EXAMPLES.map((ex) => (
+                <button type="button" key={ex} className="chip-btn" onClick={() => addFromLine(ex, true)}>
+                  ✨ {ex}
+                </button>
+              ))}
+            </div>
             <button type="button" className="primary" onClick={() => setScan({ sample: true })}>
-              Try it with a sample scholarship notice
+              Or scan a sample scholarship notice
             </button>
           </div>
         )}
@@ -393,7 +426,9 @@ export default function App() {
                       {t.remindAt && !t.done && <span className="tag">⏰ {friendlyDateTime(t.remindAt)}</span>}
                       {t.reward && <span className="tag">{t.done ? '🔓' : '🔒'} {t.reward}</span>}
                       {t.source && <span className="tag">📄 scanned</span>}
-                      {t.draft && <span className="tag">✎ draft</span>}
+                      {t.agent?.status === 'done' && <span className="tag agent-tag">✨ Pendy did the work</span>}
+                      {t.agent?.status === 'asking' && <span className="tag agent-tag">✨ Pendy needs you</span>}
+                      {t.draft && !t.agent && <span className="tag">✎ draft</span>}
                       {t.plan && <span className="tag">◷ planned</span>}
                       {t.laterCount > 0 && <span className="later-count">Later ×{t.laterCount}</span>}
                       {t.tags.filter((g) => g !== 'scanned').map((g) => (
@@ -404,9 +439,14 @@ export default function App() {
                     </span>
                   </button>
                   {!t.done && (
-                    <button type="button" className="later-btn small" onClick={() => setLater({ id: t.id })}>
-                      Later
-                    </button>
+                    <span className="row-actions">
+                      <button type="button" className="do-btn small" onClick={() => setAgentFor(t.id)} title="Let Pendy do it (D)">
+                        ✨ {t.agent ? 'Open' : 'Do it'}
+                      </button>
+                      <button type="button" className="later-btn small" onClick={() => setLater({ id: t.id })}>
+                        Later
+                      </button>
+                    </span>
                   )}
                 </li>
               ))}
@@ -427,6 +467,7 @@ export default function App() {
             update(current.id, p)
           }}
           onLater={(start) => setLater({ id: current.id, start })}
+          onAgent={() => setAgentFor(current.id)}
           onToggle={() => toggle(current)}
           onDelete={() => {
             remove(current.id)
@@ -451,6 +492,10 @@ export default function App() {
             const e = wins.award(kind, laterTask)
             if (e) flash(`+${e.points} ✨ ${kind === 'plan' ? 'Planned. ' : 'You started. '}That counts.`)
           }}
+          onAgent={() => {
+            setLater(null)
+            setAgentFor(laterTask.id)
+          }}
         />
       )}
       {scan && (
@@ -458,12 +503,31 @@ export default function App() {
           lang={lang}
           sample={scan.sample}
           onClose={() => setScan(null)}
-          onAdd={(t) => {
+          onAdd={(t, doIt) => {
             add(t)
             setScan(null)
             setSelected(t.id)
+            if (doIt) setAgentFor(t.id)
             flash(`Added: ${t.title}${t.due ? `, due ${friendlyDate(t.due)}` : ''}`)
           }}
+        />
+      )}
+      {agentTask && (
+        <AgentRun
+          key={agentTask.id}
+          task={agentTask}
+          lang={lang}
+          onUpdate={(p) => update(agentTask.id, p)}
+          onAddTasks={addMany}
+          onStart={() => {
+            const e = wins.award('start', agentTask)
+            if (e) flash(`+${e.points} ✨ Pendy started. That counts.`)
+          }}
+          onDone={() => {
+            setAgentFor(null)
+            finish(agentTask)
+          }}
+          onClose={() => setAgentFor(null)}
         />
       )}
       {celebrate && <Celebrate entry={celebrate.entry} reward={celebrate.reward} wins={wins} onClose={() => setCelebrate(null)} />}

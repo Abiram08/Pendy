@@ -1,26 +1,52 @@
 # Pendy
 
-**A website that helps you start the task you keep putting off.**
+**An AI agent that gets your everyday tasks done: the forms, letters, bills and replies you keep putting off.**
 
-Built for the Sarvam Year-End Hackathon, track **Stop Procrastinating**.
+Built for the Sarvam Year-End Hackathon, track **Stop Procrastinating**: *"Build an agent that gets everyday tasks done for you."*
 
 - Live link: _coming soon_
 - Demo video: _coming soon_
 
 ## The problem
 
-To-do apps remind you, but they don't help you begin. People put off tasks that feel unpleasant, far away or beyond them, and one more reminder changes none of that. The tasks people put off most are often a notice, a form, a bill or a reply, and that's harder still when the paper is in English and you think in Tamil.
+To-do apps remind you, but they don't do anything. People put off tasks that feel unpleasant, far away or beyond them: the scholarship form, the leave letter, the bill to split, the reply they owe. One more reminder changes none of that, and it's harder still when the paper is in English and you think in Tamil.
 
-## The idea
+## What Pendy does
 
-You add a task by typing, speaking (in 11 languages) or scanning the paper. When you press **Later**, Pendy doesn't just snooze it. It pauses for a breath, asks *why*, and then helps with that reason:
+**Tell Pendy what you need done, and press ✨ Do it.** Type it, say it in any of 11 languages, or scan the paper.
+
+Pendy is an agent: Sarvam 105B plans the work and acts with tools until the job is done, and you watch each step live.
+
+| Tool | What it does |
+|---|---|
+| Ask you | Asks once for the details only you know (name, register number, account), answered by voice in your language |
+| Write a document | Writes the real deliverable: application, letter, email, form answers, study plan |
+| Second check | A different model checks every date, amount and number; Pendy fixes what it finds |
+| Prepare a message | Gets a WhatsApp, email or SMS ready, so sending is one tap |
+| Calculate | Exact arithmetic for bill splits, totals and savings |
+| Add tasks and reminders | Puts follow-ups on your list and sets spoken reminders before the deadline |
+| Translate and speak | Explains things in your language and says the summary out loud |
+
+Pendy never sends, pays or submits anything itself. It gets everything ready; you make the final click.
+
+**Examples to try:**
+- "Write a leave letter to my HOD for 2-3 January, my sister is getting married"
+- "Split the ₹2,340 electricity bill between 3 roommates and message them"
+- "Make a study plan for my maths exam on 10 January"
+- Scan the sample scholarship notice, then **✨ Add and let Pendy do it**
+
+### When you'd rather put it off: the Later screen
+
+Pressing **Later** doesn't just snooze a task. Pendy pauses for a breath, asks *why*, and helps with that reason:
 
 | You say | Pendy does |
 |---|---|
 | It's too big | Shows **one tiny first step**. A "how much are you dreading it?" slider sets how small. |
-| I don't know how | Asks for missing details (answer by voice in your language), then **writes the first draft**. A second model checks its dates and amounts. |
+| I don't know how | **The agent does it for you.** |
 | I don't feel like it | Starts a **10-minute session** with a spoken pep line, then a **voice check-in**. |
-| Not today | Asks **exactly when and where**, and turns it into an if-then plan with a calendar file. |
+| Not today | Asks **exactly when and where**, and makes an if-then plan with a reminder and a calendar file. |
+
+You can also say the reason in your own words, in any language, and Pendy works out which of the four it is.
 
 ### Reminders that talk, and a reason to win
 
@@ -29,16 +55,14 @@ You add a task by typing, speaking (in 11 languages) or scanning the paper. When
 - **Badges and a buddy.** Ten badges to collect (First Step, Later Slayer, Paper Tamer, Early Bird, Week Warrior and more), and Pendy, a pixel robot in the sidebar who is happy when you finish, sleepy when you haven't started, and worried when something is overdue. Inspired by how learn-to-code games like Codédex keep people coming back.
 - **Your own reward.** Give a task a treat ("When I finish, I get ☕ a chai break"). It stays locked until you're done, Pendy reminds you of it when you're stalling, and finishing unlocks it with a small celebration. This is temptation bundling: pairing a task you avoid with something you want ([Milkman et al., 2014](https://doi.org/10.1287/mnsc.2013.1784)).
 
-You can also say the reason in your own words, in any language, and Pendy works out which of the four it is.
-
 ### The main flow (try it on the live link)
 
-1. Click **Try it with a sample scholarship notice** (a made-up notice).
-2. Pendy reads it, finds the deadline (5 January), what you'll need and how urgent it is.
-3. Add the task, then press **Later** and pick **I don't know how**.
-4. Answer the questions by voice, in Tamil or any other supported language.
-5. Pendy writes the application letter, and a second model checks the dates, amounts and numbers.
-6. Edit it, dictate more, read it in your language, download it, and mark it done.
+1. Click **Or scan a sample scholarship notice** (a made-up notice).
+2. Pendy reads it and finds the deadline (5 January), what you'll need and how urgent it is.
+3. Click **✨ Add and let Pendy do it**.
+4. Pendy asks for your details. Answer by voice, in Tamil or any other supported language.
+5. Pendy writes the application letter, a second model checks it, and Pendy adds "attach documents" and "post it" tasks plus a reminder.
+6. Edit the letter, read it in your language, download it, send it, and mark it done for your sparks.
 
 ## Which Sarvam product does what
 
@@ -46,14 +70,14 @@ Every product below backs a visible feature. There are no dummy calls.
 
 | # | Feature in Pendy | Sarvam product | Where in code |
 |---|---|---|---|
-| 1 | Understand spoken tasks, read notices, tiny steps, questions, drafts, if-then plans | **Sarvam 105B** (chat completions) | `backend/app/brain.py` |
+| 1 | **The agent** (tool calling), reading notices, tiny steps, if-then plans, spoken reminders | **Sarvam 105B** (chat completions with tools) | `backend/app/agent.py`, `backend/app/brain.py` |
 | 2 | Urgency score, sorting your reason into one of four, "did the session go well?" | **Sarvam Prism** (Decisions API) | `brain.urgency`, `brain.classify_reason`, `brain.made_progress` |
 | 3 | Scan a notice, form or bill into a task | **Document AI** (Parse) | `sarvam.parse_document` |
 | 4 | Speak a task, answers, your reason, the check-in | **Saaras v4** (speech to text) | `sarvam.speech_to_text` |
 | 5 | Read steps, plans and summaries aloud, pep line, check-in reply | **Bulbul** (text to speech) | `sarvam.text_to_speech` |
-| 6 | Read a draft or notice summary in your language | **Sarvam Translate** + language identification | `sarvam.translate`, `sarvam.detect_language` |
+| 6 | Read a draft or notice summary in your language, and the agent's translate tool | **Sarvam Translate** + language identification | `sarvam.translate`, `sarvam.detect_language` |
 | 7 | Dictate more of your letter as clean, ready-to-send text | **Dictate** | `sarvam.dictate` |
-| 8 | Second-model check of dates, amounts and numbers in a draft | **Token Factory** (a different open model) | `brain.check_draft` |
+| 8 | Second-model check of dates, amounts and numbers in everything the agent writes | **Token Factory** (a different open model) | `brain.check_draft` |
 | 9 | Dub a short tutorial you've been avoiding into your language | **Content Studio dubbing** | `sarvam.dub_start`, `sarvam.dub_status` |
 
 The live voice check-in uses `sarvam-105b-conversations` for a fast spoken reply.

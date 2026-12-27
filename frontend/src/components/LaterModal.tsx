@@ -1,16 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { audioName, playBase64, postForm, postJSON, todayISO } from '../lib/api'
-import { LANGS } from '../lib/langs'
-import type { Question, Task } from '../lib/store'
+import type { Task } from '../lib/store'
 import { useRecorder } from '../lib/useRecorder'
-import { DraftEditor, runCheck } from './DraftEditor'
 import { ErrorNote, MicButton, Modal, ReadAloud, Spinner, errorText } from './ui'
 
 export type Reason = 'too_big' | 'dont_know' | 'dont_feel' | 'not_today'
 
 const REASONS: { id: Reason; icon: string; label: string; help: string }[] = [
   { id: 'too_big', icon: '⛰', label: "It's too big", help: 'Get one tiny first step' },
-  { id: 'dont_know', icon: '?', label: "I don't know how", help: 'Pendy writes the first draft' },
+  { id: 'dont_know', icon: '✨', label: "I don't know how", help: 'Pendy does it for you' },
   { id: 'dont_feel', icon: '☁', label: "I don't feel like it", help: 'Just 10 minutes, with a voice check-in' },
   { id: 'not_today', icon: '◷', label: 'Not today', help: 'Pick exactly when, as an if-then plan' },
 ]
@@ -23,6 +21,7 @@ interface Props {
   onUpdate: (patch: Partial<Task> | ((t: Task) => Partial<Task>)) => void
   onDone: () => void
   onAward: (kind: 'start' | 'plan') => void
+  onAgent: () => void
 }
 
 function RewardNudge({ task }: { task: Task }) {
@@ -34,7 +33,7 @@ function context(task: Task): string {
   return task.source ? `${task.source.summary}\n\n${task.source.text}` : ''
 }
 
-export function LaterModal({ task, lang, start, onClose, onUpdate, onDone, onAward }: Props) {
+export function LaterModal({ task, lang, start, onClose, onUpdate, onDone, onAward, onAgent }: Props) {
   const [stage, setStage] = useState<'pause' | 'why' | Reason>(start ?? 'pause')
   const [ready, setReady] = useState(false)
   const counted = useRef(false)
@@ -50,11 +49,12 @@ export function LaterModal({ task, lang, start, onClose, onUpdate, onDone, onAwa
       counted.current = true
       onUpdate((t) => ({ laterCount: t.laterCount + 1 }))
     }
+    if (reason === 'dont_know') return onAgent()
     setStage(reason)
   }
 
   return (
-    <Modal onClose={onClose} wide={stage === 'dont_know'} label="Later">
+    <Modal onClose={onClose} label="Later">
       <p className="eyebrow">Later · {task.title}</p>
 
       {stage === 'pause' && (
@@ -79,7 +79,6 @@ export function LaterModal({ task, lang, start, onClose, onUpdate, onDone, onAwa
 
       {stage === 'why' && <WhyStage lang={lang} onPick={choose} />}
       {stage === 'too_big' && <TooBig task={task} lang={lang} onUpdate={onUpdate} onDone={onDone} onAward={onAward} />}
-      {stage === 'dont_know' && <DontKnow task={task} lang={lang} onUpdate={onUpdate} onDone={onDone} onAward={onAward} />}
       {stage === 'dont_feel' && <Session task={task} lang={lang} onDone={onDone} onClose={onClose} onAward={onAward} />}
       {stage === 'not_today' && <NotToday task={task} lang={lang} onUpdate={onUpdate} onClose={onClose} onAward={onAward} />}
       {stage !== 'pause' && stage !== 'why' && (
@@ -146,7 +145,7 @@ function WhyStage({ lang, onPick }: { lang: string; onPick: (r: Reason) => void 
 
 const DREAD = ['😌', '🙂', '😐', '😟', '😫']
 
-function TooBig({ task, lang, onUpdate, onDone, onAward }: Omit<Props, 'onClose' | 'start'>) {
+function TooBig({ task, lang, onUpdate, onDone, onAward }: Omit<Props, 'onClose' | 'start' | 'onAgent'>) {
   const [dread, setDread] = useState(3)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
@@ -230,112 +229,6 @@ function TooBig({ task, lang, onUpdate, onDone, onAward }: Omit<Props, 'onClose'
             ✓ Mark the whole task done
           </button>
         </div>
-      )}
-    </div>
-  )
-}
-
-// ---------- I don't know how ----------
-
-function DontKnow({ task, lang, onUpdate, onDone, onAward }: Omit<Props, 'onClose' | 'start'>) {
-  const [questions, setQuestions] = useState<Question[] | null>(task.questions ?? null)
-  const [answers, setAnswers] = useState<Record<string, string>>(task.answers ?? {})
-  const [draftLang, setDraftLang] = useState('en-IN')
-  const [busy, setBusy] = useState('')
-  const [err, setErr] = useState('')
-
-  useEffect(() => {
-    if (questions) return
-    let live = true
-    setBusy('Working out what I need from you')
-    postJSON<{ questions: Question[] }>('/api/later/questions', { title: task.title, context: context(task), lang })
-      .then((r) => {
-        if (!live) return
-        setQuestions(r.questions)
-        onUpdate({ questions: r.questions })
-      })
-      .catch((e) => live && setErr(errorText(e)))
-      .finally(() => live && setBusy(''))
-    return () => {
-      live = false
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-
-  function answer(id: string, value: string) {
-    const next = { ...answers, [id]: value }
-    setAnswers(next)
-    onUpdate({ answers: next })
-  }
-
-  async function write() {
-    setErr('')
-    try {
-      setBusy('Writing your draft with Sarvam 105B')
-      const draft = await postJSON<{ subject: string; body: string }>('/api/later/draft', {
-        title: task.title,
-        context: context(task),
-        answers,
-        lang: draftLang,
-      })
-      onUpdate({ draft, check: undefined })
-      onAward('start')
-      setBusy('Double-checking dates and amounts')
-      const check = await runCheck({ ...task, answers }, draft.body)
-      onUpdate({ check })
-    } catch (e) {
-      setErr(errorText(e))
-    } finally {
-      setBusy('')
-    }
-  }
-
-  return (
-    <div>
-      <h2>Let's write it together.</h2>
-      {!task.draft && (
-        <>
-          <p className="muted">Answer what you can, typed or spoken in your language. Skip what you don't know.</p>
-          {questions?.map((q) => (
-            <label key={q.id} className="question">
-              <span>{q.question}</span>
-              <span className="row">
-                <input value={answers[q.id] ?? ''} placeholder={q.hint} onChange={(e) => answer(q.id, e.target.value)} />
-                <MicButton lang={lang} compact onText={(t) => answer(q.id, t)} />
-              </span>
-            </label>
-          ))}
-          {questions && (
-            <div className="row wrap">
-              <span className="muted">Write it in</span>
-              <select value={draftLang} onChange={(e) => setDraftLang(e.target.value)} aria-label="Draft language">
-                {LANGS.map((l) => (
-                  <option key={l.code} value={l.code}>
-                    {l.native}
-                  </option>
-                ))}
-              </select>
-              <button type="button" className="primary" onClick={write} disabled={!!busy}>
-                Write my draft
-              </button>
-            </div>
-          )}
-        </>
-      )}
-      {busy && <Spinner label={busy} />}
-      <ErrorNote message={err} />
-      {task.draft && (
-        <>
-          <DraftEditor task={task} lang={lang} onChange={onUpdate} />
-          <div className="row wrap">
-            <button type="button" className="ghost" onClick={() => onUpdate({ draft: undefined, check: undefined })}>
-              Start over
-            </button>
-            <button type="button" className="primary" onClick={onDone}>
-              ✓ I sent it. Mark done
-            </button>
-          </div>
-        </>
       )}
     </div>
   )

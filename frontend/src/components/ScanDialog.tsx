@@ -30,7 +30,7 @@ export function ScanDialog({
   lang: string
   sample?: boolean
   onClose: () => void
-  onAdd: (t: Task) => void
+  onAdd: (t: Task, agent?: boolean) => void
 }) {
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
@@ -66,7 +66,7 @@ export function ScanDialog({
     await scan(new File([blob], 'sample-scholarship-notice.pdf', { type: 'application/pdf' }))
   }
 
-  function add() {
+  function add(agent = false) {
     if (!notice) return
     const source: Source = {
       name,
@@ -87,6 +87,7 @@ export function ScanDialog({
         source,
         firstStep: notice.first_step,
       }),
+      agent,
     )
   }
 
@@ -166,8 +167,11 @@ export function ScanDialog({
             <button type="button" className="ghost" onClick={() => setNotice(null)}>
               Scan another
             </button>
-            <button type="button" className="primary" onClick={add}>
-              Add task
+            <button type="button" className="ghost" onClick={() => add()}>
+              Just add it
+            </button>
+            <button type="button" className="primary" onClick={() => add(true)}>
+              ✨ Add and let Pendy do it
             </button>
           </div>
         </div>

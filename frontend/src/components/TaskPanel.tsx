@@ -13,12 +13,13 @@ interface Props {
   lang: string
   onUpdate: (patch: Partial<Task>) => void
   onLater: (start?: Reason) => void
+  onAgent: () => void
   onToggle: () => void
   onDelete: () => void
   onClose: () => void
 }
 
-export function TaskPanel({ task, lang, onUpdate, onLater, onToggle, onDelete, onClose }: Props) {
+export function TaskPanel({ task, lang, onUpdate, onLater, onAgent, onToggle, onDelete, onClose }: Props) {
   const [explained, setExplained] = useState('')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
@@ -75,17 +76,15 @@ export function TaskPanel({ task, lang, onUpdate, onLater, onToggle, onDelete, o
 
       {!task.done && (
         <div className="panel-actions">
+          <button type="button" className="primary" onClick={onAgent}>
+            {task.agent ? "✨ Open Pendy's work" : '✨ Let Pendy do it'}
+          </button>
           <button type="button" className="later-btn" onClick={() => onLater()}>
             Later…
           </button>
           <button type="button" className="ghost" onClick={() => onLater('too_big')}>
             Start with a tiny step
           </button>
-          {src && (
-            <button type="button" className="ghost" onClick={() => onLater('dont_know')}>
-              Draft my reply
-            </button>
-          )}
         </div>
       )}
 

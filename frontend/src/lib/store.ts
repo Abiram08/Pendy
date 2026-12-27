@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import type { AgentState } from './agent'
 
 export interface Urgency {
   level: number
@@ -46,6 +47,7 @@ export interface Task {
   draft?: { subject: string; body: string }
   check?: { ok: boolean; summary: string; issues: { what: string; in_draft: string; expected: string }[] }
   plan?: { plan: string; first_action: string; when: string }
+  agent?: AgentState
 }
 
 const KEY = 'pendy.tasks.v1'

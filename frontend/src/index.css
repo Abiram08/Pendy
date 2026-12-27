@@ -284,3 +284,34 @@ textarea { width: 100%; resize: vertical; line-height: 1.55; }
 .badge-icon { font-size: 1.6rem; }
 .badge small { color: var(--muted); font-size: 0.75rem; }
 .celebrate .mascot { margin: 0 auto; display: block; }
+
+/* Agent */
+.do-it { white-space: nowrap; }
+.row-actions { display: flex; gap: 0.35rem; }
+.do-btn { background: var(--ink); color: var(--paper); font-weight: 600; }
+.do-btn.small { padding: 0.2rem 0.6rem; font-size: 0.82rem; opacity: 0; transition: opacity 0.15s; }
+.task:hover .do-btn.small, .task.selected .do-btn.small, .do-btn.small:focus-visible { opacity: 1; }
+.agent-tag { color: var(--accent-ink); font-weight: 600; }
+.examples { display: flex; flex-direction: column; align-items: center; gap: 0.4rem; margin-bottom: 1rem; }
+.examples .chip-btn { font-size: 0.9rem; padding: 0.35rem 0.85rem; }
+.agent-head { display: flex; gap: 0.85rem; align-items: center; margin-bottom: 0.75rem; }
+.agent-head .eyebrow { margin: 0; }
+.timeline { list-style: none; padding: 0; margin: 0.5rem 0; border-left: 2px solid var(--line); }
+.ev { display: flex; gap: 0.6rem; padding: 0.45rem 0 0.45rem 0.75rem; position: relative; animation: rise 0.25s ease; }
+.ev-icon { width: 1.5rem; flex: none; text-align: center; margin-left: -1.6rem; background: var(--card); border-radius: 50%; }
+.ev .plain { margin-top: 0.25rem; }
+.ev .plain li { padding: 0.1rem 0; }
+.pill { font-size: 0.72rem; border-radius: 99px; padding: 0.05rem 0.5rem; font-weight: 600; margin: 0 0.35rem; }
+.pill.ok { background: var(--good-soft); color: var(--good); }
+.pill.warn { background: var(--warn-soft); color: var(--warn); }
+.doc-preview { white-space: pre-wrap; background: var(--paper); border-radius: 8px; padding: 0.75rem; font-size: 0.82rem; max-height: 280px; overflow: auto; }
+.msg-card { background: #f0faf3; border: 1px solid #cfe9d8; border-radius: 12px; padding: 0.7rem 0.9rem; margin-top: 0.4rem; }
+.msg-card p { white-space: pre-wrap; margin: 0.3rem 0; }
+a.btn { display: inline-block; text-decoration: none; border-radius: 8px; padding: 0.45rem 0.85rem; }
+a.btn.primary { background: var(--ink); color: var(--paper); }
+.done-ev p { margin: 0 0 0.35rem; }
+.next-step { background: var(--accent-soft); color: var(--accent-ink); padding: 0.5rem 0.75rem; border-radius: 8px; }
+.ask { background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 0.9rem 1rem; margin: 0.75rem 0; }
+.agent-draft { border-top: 1px solid var(--line); margin-top: 1rem; }
+.agent-actions { border-top: 1px solid var(--line); padding-top: 0.75rem; margin-top: 1rem; }
+@media (max-width: 720px) { .do-btn.small { opacity: 1; } }
