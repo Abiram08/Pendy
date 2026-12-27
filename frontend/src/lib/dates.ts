@@ -110,3 +110,11 @@ export function friendlyDateTime(local?: string): string {
   const time = new Date(`${d}T${t}`).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
   return `${friendlyDate(d).replace(' · overdue', '')} ${time}`
 }
+
+/** Finds a plain spoken date ("friday", "tomorrow", "jan 5" is left to the model) in free text. */
+export function spokenDate(text: string, now = new Date()): string | null {
+  for (const raw of text.toLowerCase().split(/[^a-z]+/)) {
+    if (/^(today|tomorrow|(sun|mon|tues?|wed(nes)?|thu(rs)?|fri|sat(ur)?)day)$/.test(raw)) return parseDateWord(raw, now)
+  }
+  return null
+}

@@ -14,7 +14,7 @@ import { Celebrate, LevelBar, WinsView } from './components/Wins'
 import { Mascot, moodLine, type Mood } from './components/Mascot'
 import { ALL_BADGES, earnedBadges, markSeen, seenBadges } from './lib/badges'
 import { getJSON, playBase64, postJSON } from './lib/api'
-import { daysUntil, friendlyDate, friendlyDateTime, parseLine } from './lib/dates'
+import { daysUntil, friendlyDate, friendlyDateTime, parseLine, spokenDate } from './lib/dates'
 import { LANGS } from './lib/langs'
 import { newTask, usePref, useTasks, type Task, type Urgency } from './lib/store'
 import { useWins, type WinEntry } from './lib/wins'
@@ -243,7 +243,9 @@ export default function App() {
     setBusy('Understanding your task')
     try {
       const r = await postJSON<{ title: string; due: string; tags: string[]; urgency: Urgency }>('/api/task/parse', { text: said, lang })
-      add(newTask({ title: r.title, due: r.due || undefined, tags: r.tags, urgency: r.urgency }))
+      // Weekday maths is done here, exactly; the model's date is only used when there's no plain day word.
+      const due = spokenDate(said) ?? (r.due || undefined)
+      add(newTask({ title: r.title, due, tags: r.tags, urgency: r.urgency }))
       flash(`Added: ${r.title}`)
     } catch (e) {
       flash(errorText(e))

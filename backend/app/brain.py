@@ -1,5 +1,7 @@
 """What Pendy asks the models. Each function backs one visible feature."""
 
+from datetime import date, timedelta
+
 from . import config, sarvam
 
 STYLE = (
@@ -25,15 +27,20 @@ def _lang_rule(lang: str) -> str:
 
 async def parse_task(text: str, today: str, lang: str) -> dict:
     schema = _obj({"title": STR, "due": STR, "tags": STR_LIST})
-    return await sarvam.chat(
+    start = date.fromisoformat(today)
+    days = [start + timedelta(n) for n in range(14)]
+    calendar = ", ".join(f"{d.strftime('%A')} {d.isoformat()}" for d in days)
+    task = await sarvam.chat(
         [
             {"role": "system", "content": STYLE},
             {
                 "role": "user",
                 "content": (
-                    f"Today is {today}. Turn what the person said into one task.\n"
+                    f"Today is {start.strftime('%A')} {today}. The next 14 days: {calendar}.\n"
+                    "Turn what the person said into one task.\n"
                     "title: a short imperative task title in the same language they used (max 10 words).\n"
-                    "due: the deadline as YYYY-MM-DD if they gave or implied one, else an empty string.\n"
+                    "due: the deadline as YYYY-MM-DD if they gave or implied one (look weekdays up in the list above), "
+                    "else an empty string.\n"
                     "tags: 0-2 lowercase one-word English tags such as home, study, money, work.\n\n"
                     f"They said: {text}"
                 ),
@@ -43,6 +50,9 @@ async def parse_task(text: str, today: str, lang: str) -> dict:
         reasoning="none",
         max_tokens=400,
     )
+    if task.get("due", "") < today:  # a deadline in the past is a misread, not something they said
+        task["due"] = ""
+    return task
 
 
 async def read_job(post: str, resume: str, role: str, today: str, lang: str) -> dict:
