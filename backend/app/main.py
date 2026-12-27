@@ -1,5 +1,7 @@
+import difflib
 import hashlib
 import json
+import re
 from datetime import date
 
 from fastapi import Depends, FastAPI, File, Form, HTTPException, UploadFile
@@ -184,14 +186,65 @@ async def job(
     if info.get("apply_to") and info["apply_to"] not in post:
         info["apply_to"] = url.strip() if url.strip() else ""
     seen: set[str] = set()
-    info["eligibility"] = [
-        e for e in info.get("eligibility", []) if not (e["rule"].lower() in seen or seen.add(e["rule"].lower()))
-    ]
+    rows = []
+    for e in info.get("eligibility", []):
+        # Rules must read as the post wrote them: snap a garbled copy ("202027") back to the post's own words.
+        e = {**e, "rule": _snap_to_source(e["rule"], post)}
+        if e["rule"].lower() not in seen:
+            seen.add(e["rule"].lower())
+            rows.append(e)
+    info["eligibility"] = rows
+    # A skill the resume already names is not missing, whatever the model said.
+    info["missing_skills"] = [k for k in info.get("missing_skills", []) if not _resume_covers(k, resume)]
     info["urgency"] = await cached(
         Cache.key("urg", post, today), lambda: brain.urgency(info["title"], info["due"], today, info["summary"])
     )
     info["source_text"] = post
     return info
+
+
+def _snap_to_source(rule: str, source: str) -> str:
+    """Returns the stretch of source text that best matches rule, when the match is close enough."""
+    rule = rule.strip()
+    if not rule or rule.lower() in source.lower():
+        return rule
+    n, best, best_at = len(rule), 0.0, -1
+    low, target = source.lower(), rule.lower()
+    for start in range(0, max(1, len(source) - n + 1)):
+        window = low[start : start + n]
+        if window[:1] != target[:1]:
+            continue
+        ratio = difflib.SequenceMatcher(None, target, window).ratio()
+        if ratio > best:
+            best, best_at = ratio, start
+    if best < 0.85:
+        return rule
+    # The copy may be a few characters longer or shorter than the original: pick the best end point.
+    start = best_at
+    end = max(
+        range(max(start + 1, start + n - 8), min(len(source), start + n + 8) + 1),
+        key=lambda e: difflib.SequenceMatcher(None, target, low[start:e]).ratio(),
+    )
+    # Widen to whole words so the snapped text doesn't start or end mid-word.
+    while start > 0 and source[start - 1].isalnum():
+        start -= 1
+    while end < len(source) and source[end].isalnum():
+        end += 1
+    return source[start:end].strip()
+
+
+_FILLER = {"strong", "good", "basic", "basics", "knowledge", "of", "in", "and", "with", "experience", "understanding", "skills", "skill", "familiarity", "proficiency", "working", "the", "a"}
+
+
+def _resume_covers(skill: str, resume: str) -> bool:
+    """True when every meaningful word of at least one alternative ("Java or Python") appears in the resume."""
+    words = {w.strip(".") for w in re.findall(r"[a-z0-9+#.]+", resume.lower())}
+    words |= {w.rstrip("s") for w in words}
+    for option in re.split(r"\s+or\s+|/|,", skill.lower()):
+        terms = [t.strip(".").rstrip("s") for t in re.findall(r"[a-z0-9+#.]+", option) if t.strip(".") not in _FILLER]
+        if terms and all(t in words for t in terms):
+            return True
+    return False
 
 
 @app.post("/api/urgency", dependencies=[Depends(limit("ai"))])
