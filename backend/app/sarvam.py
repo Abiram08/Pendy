@@ -3,6 +3,7 @@
 import asyncio
 import io
 import json
+import logging
 import re
 import zipfile
 
@@ -10,6 +11,8 @@ import httpx
 
 from . import config
 from .guard import count_call
+
+log = logging.getLogger("pendy.sarvam")
 
 RETRYABLE = {429, 502, 503}
 
@@ -92,12 +95,19 @@ async def chat(
             "type": "json_schema",
             "json_schema": {"name": "result", "schema": schema, "strict": True},
         }
-    r = await _request("POST", "/v2/chat/completions", json=body)
-    message = r.json()["choices"][0]["message"]
-    content = message.get("content") or ""
-    if not content:
-        raise SarvamError(502, "The model returned an empty answer.")
-    return _parse_json(content) if schema else content.strip()
+    # Structured answers occasionally come back cut off; one retry fixes that without bothering the person.
+    for attempt in range(2 if schema else 1):
+        r = await _request("POST", "/v2/chat/completions", json=body)
+        choice = r.json()["choices"][0]
+        content = choice["message"].get("content") or ""
+        try:
+            if not content:
+                raise SarvamError(502, "The model returned an empty answer.")
+            return _parse_json(content) if schema else content.strip()
+        except (ValueError, SarvamError):
+            log.warning("chat answer unusable (finish_reason=%s, %d chars)", choice.get("finish_reason"), len(content))
+            if attempt or not schema:
+                raise SarvamError(502, "The model's answer came back incomplete. Please try again.") from None
 
 
 async def chat_tools(messages: list[dict], tools: list[dict], *, max_tokens: int = 4000) -> dict:

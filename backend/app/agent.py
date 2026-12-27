@@ -229,6 +229,11 @@ async def _execute(name: str, args: dict, context: str, facts: dict[str, str], d
         return f"Saved. Second check: {json.dumps(check, ensure_ascii=False)}.{note}", [event]
 
     if name == "prepare_message":
+        to = str(args.get("to", "")).strip()
+        known = context + "\n" + "\n".join(facts.values())
+        if ("@" in to or "://" in to) and to not in known:
+            # Never hand the student a mistyped address: it has to appear exactly in the post or their answers.
+            return f"'{to}' does not appear in the post or the student's answers. Copy the address exactly, or ask the student.", []
         event = {
             "type": "message",
             "channel": args.get("channel", "whatsapp"),

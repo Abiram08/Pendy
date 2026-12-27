@@ -29,15 +29,16 @@ export function JobDialog({
   onReady: (t: Task) => void
 }) {
   const [text, setText] = useState('')
+  const [link, setLink] = useState('')
   const [busy, setBusy] = useState('')
   const [err, setErr] = useState('')
 
-  async function read(fields: { text?: string; file?: File }) {
+  async function read(fields: { text?: string; file?: File; url?: string }) {
     setErr('')
-    setBusy(fields.file ? `Reading ${fields.file.name}…` : 'Reading the post…')
+    setBusy(fields.file ? `Reading ${fields.file.name}…` : fields.url ? 'Opening the job page…' : 'Reading the post…')
     try {
       const r = await postForm<JobResult>('/api/job', {
-        ...(fields.file ? { file: fields.file } : { text: fields.text ?? '' }),
+        ...(fields.file ? { file: fields.file } : fields.url ? { url: fields.url } : { text: fields.text ?? '' }),
         resume: profile.resume,
         role: profile.role,
         lang,
@@ -91,9 +92,29 @@ export function JobDialog({
         </div>
       ) : (
         <>
+          <form
+            className="row"
+            onSubmit={(e) => {
+              e.preventDefault()
+              void read({ url: link.trim() })
+            }}
+          >
+            <input
+              className="grow"
+              type="url"
+              value={link}
+              onChange={(e) => setLink(e.target.value)}
+              placeholder="Paste a job link from Internshala, Unstop, LinkedIn, a company careers page…"
+              aria-label="Job link"
+            />
+            <button type="submit" className="primary" disabled={!/^https?:\/\/\S+\.\S+/.test(link.trim())}>
+              Read this job
+            </button>
+          </form>
+          <p className="muted small">Pendy opens only the page you paste. If a site needs a login, paste the post's text below.</p>
           <textarea value={text} onChange={(e) => setText(e.target.value)} rows={8} placeholder="Paste the job or internship post here" />
           <div className="row wrap">
-            <button type="button" className="primary" disabled={text.trim().length < 40} onClick={() => void read({ text })}>
+            <button type="button" className="ghost" disabled={text.trim().length < 40} onClick={() => void read({ text })}>
               Read it and draft my application
             </button>
             <label className="ghost file-btn">

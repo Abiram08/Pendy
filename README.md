@@ -17,7 +17,7 @@ Pendy is not a job tracker and not a LeetCode app. It removes the setup, so star
 
 **1. Set up once.** Add your resume (paste it or upload the PDF), target role and the topics you keep avoiding. It stays in your browser.
 
-**2. Drop in a job post.** Paste the text, or upload a screenshot or PDF. Without being asked, Pendy:
+**2. Drop in a job post.** Paste a job link from any board (Internshala, Unstop, a company careers page...), paste the text, or upload a screenshot or PDF. Without being asked, Pendy:
 - finds the deadline, exactly as written, and never guesses one;
 - checks each eligibility rule against your resume: meets, doesn't meet, or "not in your resume";
 - lists the skills the post wants that your resume doesn't show;
@@ -50,7 +50,7 @@ Pendy is not a job tracker and not a LeetCode app. It removes the setup, so star
 
 Everything it did shows up under "Pendy did this for you".
 
-Pendy never sends, submits or applies for you. It gets everything ready; you review it and make the final click. There's no job scraping and no LeetCode login.
+Pendy never sends, submits or applies for you. It gets everything ready; you review it and make the final click. There's no job scraping and no LeetCode login: Pendy opens only the one link you paste (most boards publish the job as structured JobPosting data, which Pendy reads), and if a page needs a login you paste the text instead. Addresses and links are only used if they appear word for word in the post.
 
 ### The demo flow (made-up data)
 
@@ -156,4 +156,4 @@ The live link spends real credits, so the server has:
 
 ## Privacy
 
-Your profile and tasks stay in your browser (localStorage). There's no login. The resume and job post are sent to Sarvam only to read and draft. Pendy never sends anything to anyone: you review and send every draft yourself. Use made-up documents when trying the demo.
+Your profile and tasks stay in your browser (localStorage). There's no login. The resume and job post are sent to Sarvam only to read and draft. A pasted job link is opened once by the server; private and local network addresses are refused. Pendy never sends anything to anyone: you review and send every draft yourself. Use made-up documents when trying the demo.

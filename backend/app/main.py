@@ -8,7 +8,7 @@ from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import agent, brain, config, sarvam
+from . import agent, brain, config, sarvam, webpage
 from .guard import Cache, cached, limit
 
 app = FastAPI(title="Pendy")
@@ -159,20 +159,34 @@ async def resume(file: UploadFile = File(...)):
 async def job(
     file: UploadFile | None = File(None),
     text: str = Form(""),
+    url: str = Form("", max_length=2000),
     resume: str = Form(""),
     role: str = Form(""),
     lang: str = Form("en-IN"),
     today: str = Form(""),
 ):
-    """Reads a pasted or uploaded job post against the student's resume."""
+    """Reads a pasted, uploaded or linked job post against the student's resume."""
     lang, today = _lang(lang), today or date.today().isoformat()
-    post = (await _document_text(file)) if file and file.filename else text.strip()
+    if file and file.filename:
+        post = await _document_text(file)
+    elif url.strip():
+        # One page the student picked, fetched because they asked. Pendy never searches or crawls job boards.
+        post = await cached(Cache.key("page", url.strip(), today), lambda: webpage.read_job_page(url))
+    else:
+        post = text.strip()
     if len(post) < 40:
         raise HTTPException(400, "Paste the job post text or upload a screenshot or PDF of it.")
     post, resume, role = post[:12000], resume[:8000], role[:120]
     info = dict(
         await cached(Cache.key("job", post, resume, role, lang, today), lambda: brain.read_job(post, resume, role, today, lang))
     )
+    # Addresses and links must be copied exactly, so only keep one that is really in the post.
+    if info.get("apply_to") and info["apply_to"] not in post:
+        info["apply_to"] = url.strip() if url.strip() else ""
+    seen: set[str] = set()
+    info["eligibility"] = [
+        e for e in info.get("eligibility", []) if not (e["rule"].lower() in seen or seen.add(e["rule"].lower()))
+    ]
     info["urgency"] = await cached(
         Cache.key("urg", post, today), lambda: brain.urgency(info["title"], info["due"], today, info["summary"])
     )
