@@ -308,7 +308,7 @@ function Event({ e, lang }: { e: AgentEvent; lang: string }) {
         <li className="ev">
           <span className="ev-icon">{e.channel === 'email' ? '✉️' : e.channel === 'sms' ? '📱' : '🟢'}</span>
           <span className="grow">
-            Prepared a {e.channel === 'whatsapp' ? 'WhatsApp message' : e.channel === 'email' ? 'email' : 'text'}
+            Prepared {e.channel === 'whatsapp' ? 'a WhatsApp message' : e.channel === 'email' ? 'an email' : 'a text'}
             {e.to && <> to <b>{e.to}</b></>}
             <div className="msg-card">
               {e.subject && <b>{e.subject}</b>}

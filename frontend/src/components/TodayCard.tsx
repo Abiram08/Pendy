@@ -105,9 +105,19 @@ export function TodayCard({ profile, tasks, lang, onAdd, onOpen, onToggle, onAge
   }, [])
 
   const find = (id: string | null) => (id ? tasks.find((t) => t.id === id) : undefined)
+  // A job post added after today's plan was picked still fills the empty Apply slot: the open one due first.
+  const lateApp = plan?.ids.application
+    ? undefined
+    : tasks
+        .filter((t) => t.kind === 'application' && !t.done)
+        .sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999'))[0]
   const rows = plan
     ? ([
-        ['Apply', find(plan.ids.application), plan.why.application],
+        [
+          'Apply',
+          find(plan.ids.application) ?? lateApp,
+          plan.ids.application ? plan.why.application : lateApp?.due ? `Added after today's plan. Due ${lateApp.due}.` : '',
+        ],
         ['Code', find(plan.ids.coding), plan.why.coding],
         ['Learn', find(plan.ids.concept), plan.why.concept],
       ] as const)
