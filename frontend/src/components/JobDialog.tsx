@@ -4,6 +4,10 @@ import type { Profile } from '../lib/profile'
 import { SAMPLE_JOB } from '../lib/samples'
 import { newTask, type JobInfo, type Task, type Urgency } from '../lib/store'
 import { ErrorNote, Modal, Spinner, errorText } from './ui'
+import { Button } from '@/components/ui/button'
+import { Textarea } from '@/components/ui/textarea'
+import { Input } from '@/components/ui/input'
+import { UploadIcon } from 'lucide-react'
 
 interface JobResult extends JobInfo {
   title: string
@@ -99,7 +103,7 @@ export function JobDialog({
               void read({ url: link.trim() })
             }}
           >
-            <input
+            <Input
               className="grow"
               type="url"
               value={link}
@@ -107,30 +111,32 @@ export function JobDialog({
               placeholder="Paste a job link from Internshala, Unstop, LinkedIn, a company careers page…"
               aria-label="Job link"
             />
-            <button type="submit" className="primary" disabled={!/^https?:\/\/\S+\.\S+/.test(link.trim())}>
+            <Button type="submit" disabled={!/^https?:\/\/\S+\.\S+/.test(link.trim())}>
               Read this job
-            </button>
+            </Button>
           </form>
           <p className="muted small">Pendy opens only the page you paste. If a site needs a login, paste the post's text below.</p>
-          <textarea value={text} onChange={(e) => setText(e.target.value)} rows={8} placeholder="Paste the job or internship post here" />
+          <Textarea value={text} onChange={(e) => setText(e.target.value)} rows={8} placeholder="Paste the job or internship post here" />
           <div className="row wrap">
-            <button type="button" className="ghost" disabled={text.trim().length < 40} onClick={() => void read({ text })}>
+            <Button variant="outline" type="button" disabled={text.trim().length < 40} onClick={() => void read({ text })}>
               Read it and draft my application
-            </button>
-            <label className="ghost file-btn">
-              <input type="file" accept=".pdf,.png,.jpg,.jpeg" onChange={(e) => e.target.files?.[0] && void read({ file: e.target.files[0] })} />
-              Upload screenshot or PDF
-            </label>
+            </Button>
+            <Button variant="outline" asChild>
+              <label className="cursor-pointer">
+                <input type="file" className="hidden" accept=".pdf,.png,.jpg,.jpeg" onChange={(e) => e.target.files?.[0] && void read({ file: e.target.files[0] })} />
+                <UploadIcon /> Upload screenshot or PDF
+              </label>
+            </Button>
           </div>
           <p className="muted small">
             Try it with a made-up post:{' '}
-            <button type="button" className="link" onClick={() => setText(SAMPLE_JOB)}>
+            <Button variant="link" className="h-auto p-0 text-muted-foreground" type="button" onClick={() => setText(SAMPLE_JOB)}>
               paste sample text
-            </button>{' '}
+            </Button>{' '}
             or{' '}
-            <button type="button" className="link" onClick={() => void samplePdf()}>
+            <Button variant="link" className="h-auto p-0 text-muted-foreground" type="button" onClick={() => void samplePdf()}>
               use sample PDF
-            </button>
+            </Button>
           </p>
         </>
       )}

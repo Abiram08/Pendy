@@ -5,6 +5,8 @@ import type { Activity } from '../lib/activity'
 import { ALL_BADGES } from '../lib/badges'
 import { Mascot } from './Mascot'
 import { Modal } from './ui'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 
 type WinsState = ReturnType<typeof useWins>
 
@@ -68,9 +70,9 @@ export function Celebrate({
           <p className="muted small">Tip: give your next task a reward. You'll want to finish it.</p>
         )}
         <LevelBar wins={wins} />
-        <button type="button" className="primary" onClick={onClose}>
+        <Button type="button" onClick={onClose}>
           Nice. What's next?
-        </button>
+        </Button>
       </div>
     </Modal>
   )
@@ -87,9 +89,9 @@ export function RewardPicker({ task, onChange }: { task: Task; onChange: (reward
           <b>{task.reward}</b>
         </span>
         {!task.done && (
-          <button type="button" className="link" onClick={() => onChange(undefined)}>
+          <Button variant="link" className="h-auto p-0 text-muted-foreground" type="button" onClick={() => onChange(undefined)}>
             change
-          </button>
+          </Button>
         )}
       </div>
     )
@@ -98,9 +100,9 @@ export function RewardPicker({ task, onChange }: { task: Task; onChange: (reward
       <p className="muted small">When I finish this, I get…</p>
       <div className="chips">
         {REWARD_IDEAS.map((r) => (
-          <button type="button" key={r} className="chip-btn" onClick={() => onChange(r)}>
+          <Button variant="outline" size="sm" className="rounded-full" type="button" key={r} onClick={() => onChange(r)}>
             {r}
-          </button>
+          </Button>
         ))}
       </div>
       <form
@@ -110,10 +112,10 @@ export function RewardPicker({ task, onChange }: { task: Task; onChange: (reward
           if (custom.trim()) onChange(`🎁 ${custom.trim()}`)
         }}
       >
-        <input value={custom} onChange={(e) => setCustom(e.target.value)} placeholder="or your own: biryani with friends" maxLength={80} />
-        <button type="submit" className="ghost" disabled={!custom.trim()}>
+        <Input value={custom} onChange={(e) => setCustom(e.target.value)} placeholder="or your own: biryani with friends" maxLength={80} />
+        <Button variant="outline" type="submit" disabled={!custom.trim()}>
           Set
-        </button>
+        </Button>
       </form>
     </div>
   )

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { getJSON, postForm } from '../lib/api'
 import { LANGS } from '../lib/langs'
 import { ErrorNote, Modal, Spinner, errorText } from './ui'
+import { Button } from '@/components/ui/button'
 
 interface DubStatus {
   status: string
@@ -97,9 +98,9 @@ export function DubDialog({ lang, onClose }: { lang: string; onClose: () => void
                 </option>
               ))}
             </select>
-            <button type="button" className="primary" onClick={start} disabled={!file || busy}>
+            <Button type="button" onClick={start} disabled={!file || busy}>
               {busy ? <Spinner label="Uploading" /> : 'Dub it'}
-            </button>
+            </Button>
           </div>
         </>
       )}

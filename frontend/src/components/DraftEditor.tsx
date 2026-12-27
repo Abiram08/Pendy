@@ -3,6 +3,9 @@ import { postJSON } from '../lib/api'
 import { LANGS, langName } from '../lib/langs'
 import type { Task } from '../lib/store'
 import { ErrorNote, MicButton, ReadAloud, Spinner, errorText } from './ui'
+import { Button } from '@/components/ui/button'
+import { Textarea } from '@/components/ui/textarea'
+import { Input } from '@/components/ui/input'
 
 type Check = NonNullable<Task['check']>
 
@@ -91,14 +94,14 @@ export function DraftEditor({
 
   return (
     <div className="draft">
-      <input
+      <Input
         className="subject"
         value={draft.subject}
         onChange={(e) => onChange({ draft: { ...draft, subject: e.target.value } })}
         placeholder="Subject"
         aria-label="Subject"
       />
-      <textarea value={draft.body} onChange={(e) => setBody(e.target.value)} rows={14} aria-label="Draft" />
+      <Textarea value={draft.body} onChange={(e) => setBody(e.target.value)} rows={14} aria-label="Draft" />
       <div className="row wrap">
         <MicButton
           lang={lang}
@@ -106,15 +109,15 @@ export function DraftEditor({
           label="Dictate more"
           onText={(t) => setBody(`${draft.body.trimEnd()}\n${t}`)}
         />
-        <button type="button" className="ghost" onClick={check} disabled={checking}>
+        <Button variant="outline" type="button" onClick={check} disabled={checking}>
           {checking ? <Spinner label="Checking" /> : '↻ Check again'}
-        </button>
-        <button type="button" className="ghost" onClick={() => navigator.clipboard.writeText(draft.body)}>
+        </Button>
+        <Button variant="outline" type="button" onClick={() => navigator.clipboard.writeText(draft.body)}>
           Copy
-        </button>
-        <button type="button" className="primary" onClick={download}>
+        </Button>
+        <Button type="button" onClick={download}>
           ⬇ Download
-        </button>
+        </Button>
       </div>
       <CheckResult check={task.check} />
       <div className="row wrap translate-row">
@@ -126,9 +129,9 @@ export function DraftEditor({
             </option>
           ))}
         </select>
-        <button type="button" className="ghost" onClick={translate} disabled={translating}>
+        <Button variant="outline" type="button" onClick={translate} disabled={translating}>
           {translating ? <Spinner label="Translating" /> : 'Translate'}
-        </button>
+        </Button>
       </div>
       {translated && (
         <div className="translated">

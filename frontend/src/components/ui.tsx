@@ -1,4 +1,8 @@
+import { Loader2Icon, MicIcon, SquareIcon, Volume2Icon } from 'lucide-react'
 import { useState } from 'react'
+import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
+import { cn } from '@/lib/utils'
 import { audioName, postForm, speak } from '../lib/api'
 import { useRecorder } from '../lib/useRecorder'
 
@@ -8,8 +12,8 @@ export function errorText(e: unknown): string {
 
 export function Spinner({ label }: { label?: string }) {
   return (
-    <span className="spinner-wrap">
-      <span className="spinner" aria-hidden />
+    <span className="inline-flex items-center gap-2 text-sm text-muted-foreground">
+      <Loader2Icon className="size-4 animate-spin text-brand" aria-hidden />
       {label && <span>{label}</span>}
     </span>
   )
@@ -18,7 +22,7 @@ export function Spinner({ label }: { label?: string }) {
 export function ErrorNote({ message }: { message: string }) {
   if (!message) return null
   return (
-    <p className="error" role="alert">
+    <p className="text-sm text-destructive" role="alert">
       {message}
     </p>
   )
@@ -62,17 +66,30 @@ export function MicButton({
   }
 
   return (
-    <span className="mic-wrap">
-      <button
+    <span className="inline-flex items-center gap-2">
+      <Button
         type="button"
-        className={`mic ${rec.recording ? 'live' : ''} ${compact ? 'compact' : ''}`}
+        variant={rec.recording ? 'destructive' : 'outline'}
+        size={compact ? 'icon' : 'default'}
+        className={cn('rounded-full', rec.recording && 'animate-pulse')}
         onClick={click}
         disabled={busy}
+        aria-label={compact ? label : undefined}
         title={mode === 'dictate' ? 'Dictate (Sarvam Dictate)' : 'Speak (Sarvam Saaras)'}
       >
-        {busy ? <Spinner /> : rec.recording ? <>■ {rec.seconds}s</> : <>🎙 {!compact && label}</>}
-      </button>
-      {err && <span className="error small">{err}</span>}
+        {busy ? (
+          <Loader2Icon className="animate-spin" />
+        ) : rec.recording ? (
+          <>
+            <SquareIcon /> {rec.seconds}s
+          </>
+        ) : (
+          <>
+            <MicIcon /> {!compact && label}
+          </>
+        )}
+      </Button>
+      {err && <span className="text-xs text-destructive">{err}</span>}
     </span>
   )
 }
@@ -81,10 +98,10 @@ export function ReadAloud({ text, lang, label = 'Read aloud' }: { text: string; 
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   return (
-    <span className="mic-wrap">
-      <button
+    <span className="inline-flex items-center gap-2">
+      <Button
         type="button"
-        className="ghost"
+        variant="outline"
         disabled={busy || !text}
         title="Sarvam Bulbul text to speech"
         onClick={async () => {
@@ -99,9 +116,9 @@ export function ReadAloud({ text, lang, label = 'Read aloud' }: { text: string; 
           }
         }}
       >
-        {busy ? <Spinner /> : '🔊'} {label}
-      </button>
-      {err && <span className="error small">{err}</span>}
+        {busy ? <Loader2Icon className="animate-spin" /> : <Volume2Icon />} {label}
+      </Button>
+      {err && <span className="text-xs text-destructive">{err}</span>}
     </span>
   )
 }
@@ -118,13 +135,14 @@ export function Modal({
   label: string
 }) {
   return (
-    <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className={`modal ${wide ? 'wide' : ''}`} role="dialog" aria-label={label}>
-        <button type="button" className="close" onClick={onClose} aria-label="Close">
-          ×
-        </button>
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent
+        aria-describedby={undefined}
+        className={cn('max-h-[90vh] overflow-y-auto p-7', wide ? 'sm:max-w-3xl' : 'sm:max-w-xl')}
+      >
+        <DialogTitle className="sr-only">{label}</DialogTitle>
         {children}
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   )
 }

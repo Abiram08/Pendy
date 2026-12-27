@@ -3,6 +3,10 @@ import { audioName, playBase64, postForm, postJSON, todayISO } from '../lib/api'
 import type { Task } from '../lib/store'
 import { useRecorder } from '../lib/useRecorder'
 import { ErrorNote, MicButton, Modal, ReadAloud, Spinner, errorText } from './ui'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { MicIcon } from 'lucide-react'
+import { cn } from '@/lib/utils'
 
 export type Reason = 'too_big' | 'dont_know' | 'dont_feel' | 'not_today'
 
@@ -67,12 +71,12 @@ export function LaterModal({ task, lang, start, onClose, onUpdate, onDone, onAwa
               : "Before you push it off, let's see what's in the way."}
           </p>
           <div className={`row center fade ${ready ? 'in' : ''}`}>
-            <button type="button" className="ghost" disabled={!ready} onClick={() => setStage('too_big')}>
+            <Button variant="outline" type="button" disabled={!ready} onClick={() => setStage('too_big')}>
               Actually, give me a tiny step
-            </button>
-            <button type="button" className="primary" disabled={!ready} onClick={() => setStage('why')}>
+            </Button>
+            <Button type="button" disabled={!ready} onClick={() => setStage('why')}>
               Why am I putting it off?
-            </button>
+            </Button>
           </div>
         </div>
       )}
@@ -82,9 +86,9 @@ export function LaterModal({ task, lang, start, onClose, onUpdate, onDone, onAwa
       {stage === 'dont_feel' && <Session task={task} lang={lang} onDone={onDone} onClose={onClose} onAward={onAward} />}
       {stage === 'not_today' && <NotToday task={task} lang={lang} onUpdate={onUpdate} onClose={onClose} onAward={onAward} />}
       {stage !== 'pause' && stage !== 'why' && (
-        <button type="button" className="link back" onClick={() => setStage('why')}>
+        <Button variant="link" className="mt-4 h-auto p-0 text-muted-foreground" type="button" onClick={() => setStage('why')}>
           ← a different reason
-        </button>
+        </Button>
       )}
     </Modal>
   )
@@ -130,11 +134,11 @@ function WhyStage({ lang, onPick }: { lang: string; onPick: (r: Reason) => void 
           if (text.trim()) void classify(text.trim())
         }}
       >
-        <input value={text} onChange={(e) => setText(e.target.value)} placeholder="…or say it in your own words, in any language" />
+        <Input value={text} onChange={(e) => setText(e.target.value)} placeholder="…or say it in your own words, in any language" />
         <MicButton lang={lang} compact onText={classify} />
-        <button type="submit" className="ghost" disabled={busy || !text.trim()}>
+        <Button variant="outline" type="submit" disabled={busy || !text.trim()}>
           {busy ? <Spinner /> : 'Go'}
-        </button>
+        </Button>
       </form>
       <ErrorNote message={err} />
     </div>
@@ -186,9 +190,9 @@ function TooBig({ task, lang, onUpdate, onDone, onAward }: Omit<Props, 'onClose'
         <span className="dread-face">{DREAD[dread - 1]}</span>
       </label>
       <p className="muted small">More dread means a smaller first step.</p>
-      <button type="button" className="primary" onClick={get} disabled={busy}>
+      <Button type="button" onClick={get} disabled={busy}>
         {busy ? <Spinner label="Finding your first step" /> : steps ? 'Smaller, please' : 'Show me one step'}
-      </button>
+      </Button>
       <ErrorNote message={err} />
       {steps && (
         <div className="step-card">
@@ -197,16 +201,15 @@ function TooBig({ task, lang, onUpdate, onDone, onAward }: Omit<Props, 'onClose'
           <div className="row wrap">
             <ReadAloud text={`${steps.step}. ${steps.why}`} lang={lang} />
             {timer === null ? (
-              <button
+              <Button
                 type="button"
-                className="primary"
                 onClick={() => {
                   setTimer(120)
                   onAward('start')
                 }}
               >
                 ▶ Start 2 minutes
-              </button>
+              </Button>
             ) : timer > 0 ? (
               <span className="timer small-timer">
                 {Math.floor(timer / 60)}:{String(timer % 60).padStart(2, '0')}
@@ -225,9 +228,9 @@ function TooBig({ task, lang, onUpdate, onDone, onAward }: Omit<Props, 'onClose'
               </ol>
             </>
           )}
-          <button type="button" className="ghost" onClick={onDone}>
+          <Button variant="outline" type="button" onClick={onDone}>
             ✓ Mark the whole task done
-          </button>
+          </Button>
         </div>
       )}
     </div>
@@ -311,28 +314,26 @@ function Session({
       </div>
       <div className="row center">
         {left > 0 && !ended && (
-          <button
+          <Button
             type="button"
-            className="primary"
             onClick={() => {
               if (!running) onAward('start')
               setRunning(!running)
             }}
           >
             {running ? 'Pause' : left === 600 ? '▶ Start 10 minutes' : '▶ Resume'}
-          </button>
+          </Button>
         )}
         {running && (
-          <button
+          <Button variant="outline"
             type="button"
-            className="ghost"
             onClick={() => {
               setRunning(false)
               setEnded(true)
             }}
           >
             I'm done early
-          </button>
+          </Button>
         )}
       </div>
       {finished && !checkin && (
@@ -340,9 +341,15 @@ function Session({
           <p>
             <b>How did it go?</b> Tell Pendy in a sentence, in your language.
           </p>
-          <button type="button" className={`mic big ${rec.recording ? 'live' : ''}`} onClick={talk} disabled={busy}>
-            {busy ? <Spinner label="Listening back" /> : rec.recording ? `■ Stop (${rec.seconds}s)` : '🎙 Voice check-in'}
-          </button>
+          <Button
+            size="lg"
+            variant={rec.recording ? 'destructive' : 'outline'}
+            className={cn('rounded-full', rec.recording && 'animate-pulse')}
+            onClick={talk}
+            disabled={busy}
+          >
+            {busy ? <Spinner label="Listening back" /> : rec.recording ? `■ Stop (${rec.seconds}s)` : <><MicIcon /> Voice check-in</>}
+          </Button>
         </div>
       )}
       {checkin && (
@@ -351,13 +358,12 @@ function Session({
           <p className="pep">{checkin.reply}</p>
           <div className="row center">
             {checkin.progress >= 0.5 && (
-              <button type="button" className="primary" onClick={onDone}>
+              <Button type="button" onClick={onDone}>
                 ✓ Mark done
-              </button>
+              </Button>
             )}
-            <button
+            <Button variant="outline"
               type="button"
-              className="ghost"
               onClick={() => {
                 setCheckin(null)
                 setEnded(false)
@@ -366,10 +372,10 @@ function Session({
               }}
             >
               10 more minutes
-            </button>
-            <button type="button" className="ghost" onClick={onClose}>
+            </Button>
+            <Button variant="outline" type="button" onClick={onClose}>
               Stop for now
-            </button>
+            </Button>
           </div>
         </div>
       )}
@@ -466,28 +472,28 @@ function NotToday({
       <div className="row wrap">
         <label className="field">
           <span>When</span>
-          <input type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} />
+          <Input type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} />
         </label>
         <label className="field grow">
           <span>Where will you be?</span>
-          <input value={where} onChange={(e) => setWhere(e.target.value)} placeholder="at my desk after breakfast" />
+          <Input value={where} onChange={(e) => setWhere(e.target.value)} placeholder="at my desk after breakfast" />
         </label>
       </div>
-      <button type="button" className="primary" onClick={make} disabled={busy || !when}>
+      <Button type="button" onClick={make} disabled={busy || !when}>
         {busy ? <Spinner label="Making your plan" /> : 'Make my if-then plan'}
-      </button>
+      </Button>
       <ErrorNote message={err} />
       {plan && (
         <div className="step-card">
           <p className="step">{plan.plan}</p>
           <div className="row wrap">
             <ReadAloud text={plan.plan} lang={lang} />
-            <button type="button" className="ghost" onClick={() => icsFile(task, plan.when, plan.plan)}>
+            <Button variant="outline" type="button" onClick={() => icsFile(task, plan.when, plan.plan)}>
               📅 Add to calendar
-            </button>
-            <button type="button" className="primary" onClick={onClose}>
+            </Button>
+            <Button type="button" onClick={onClose}>
               Deal. See you then
-            </button>
+            </Button>
           </div>
           <p className="muted small">Pendy will say it out loud at that time if this tab is open. The calendar file works even when it isn't.</p>
         </div>

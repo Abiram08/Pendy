@@ -3,6 +3,10 @@ import { postForm } from '../lib/api'
 import { DEFAULT_ROUTINES, TOPIC_IDEAS, memoryLabel, type Profile, type Routines } from '../lib/profile'
 import { SAMPLE_RESUME, SAMPLE_ROLE, SAMPLE_WEAK } from '../lib/samples'
 import { ErrorNote, Modal, Spinner, errorText } from './ui'
+import { Button } from '@/components/ui/button'
+import { Textarea } from '@/components/ui/textarea'
+import { Input } from '@/components/ui/input'
+import { UploadIcon } from 'lucide-react'
 
 export function ProfileDialog({
   profile,
@@ -45,20 +49,21 @@ export function ProfileDialog({
 
       <label className="field">
         <span>Target role</span>
-        <input value={role} onChange={(e) => setRole(e.target.value)} placeholder="Software Development Engineer Intern" />
+        <Input value={role} onChange={(e) => setRole(e.target.value)} placeholder="Software Development Engineer Intern" />
       </label>
 
       <div className="field">
         <span>Your resume</span>
-        <textarea value={resume} onChange={(e) => setResume(e.target.value)} rows={9} placeholder="Paste your resume text, or upload the PDF" />
+        <Textarea value={resume} onChange={(e) => setResume(e.target.value)} rows={9} placeholder="Paste your resume text, or upload the PDF" />
         <div className="row wrap">
-          <label className="ghost file-btn">
-            <input type="file" accept=".pdf,.png,.jpg,.jpeg" onChange={(e) => e.target.files?.[0] && void upload(e.target.files[0])} />
-            {busy ? <Spinner label="Reading your resume" /> : 'Upload resume PDF'}
-          </label>
-          <button
+          <Button variant="outline" asChild>
+            <label className="cursor-pointer">
+              <input type="file" className="hidden" accept=".pdf,.png,.jpg,.jpeg" onChange={(e) => e.target.files?.[0] && void upload(e.target.files[0])} />
+              {busy ? <Spinner label="Reading your resume" /> : <><UploadIcon /> Upload resume PDF</>}
+            </label>
+          </Button>
+          <Button variant="link" className="h-auto p-0 text-muted-foreground"
             type="button"
-            className="link"
             onClick={() => {
               setResume(SAMPLE_RESUME)
               setRole(SAMPLE_ROLE)
@@ -66,7 +71,7 @@ export function ProfileDialog({
             }}
           >
             Use the sample student (made up)
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -74,9 +79,9 @@ export function ProfileDialog({
         <span>Weak topics you keep avoiding</span>
         <div className="chips">
           {[...new Set([...TOPIC_IDEAS, ...weak])].map((t) => (
-            <button type="button" key={t} className={`chip-btn ${weak.includes(t) ? 'on' : ''}`} onClick={() => toggle(t)}>
+            <Button key={t} type="button" size="sm" variant={weak.includes(t) ? 'default' : 'outline'} className="rounded-full" onClick={() => toggle(t)}>
               {t}
-            </button>
+            </Button>
           ))}
         </div>
         <form
@@ -87,10 +92,10 @@ export function ProfileDialog({
             setCustom('')
           }}
         >
-          <input value={custom} onChange={(e) => setCustom(e.target.value)} placeholder="Add your own topic" />
-          <button type="submit" className="ghost" disabled={!custom.trim()}>
+          <Input value={custom} onChange={(e) => setCustom(e.target.value)} placeholder="Add your own topic" />
+          <Button variant="outline" type="submit" disabled={!custom.trim()}>
             Add
-          </button>
+          </Button>
         </form>
       </div>
       <div className="field">
@@ -102,10 +107,9 @@ export function ProfileDialog({
             {Object.entries(memory).map(([k, v]) => (
               <li key={k}>
                 <span className="muted">{memoryLabel(k)}</span>
-                <input value={v} onChange={(e) => setMemory((m) => ({ ...m, [k]: e.target.value }))} aria-label={memoryLabel(k)} />
-                <button
+                <Input value={v} onChange={(e) => setMemory((m) => ({ ...m, [k]: e.target.value }))} aria-label={memoryLabel(k)} />
+                <Button variant="link" className="h-auto p-0 text-muted-foreground"
                   type="button"
-                  className="link"
                   onClick={() =>
                     setMemory((m) => {
                       const next = { ...m }
@@ -115,7 +119,7 @@ export function ProfileDialog({
                   }
                 >
                   forget
-                </button>
+                </Button>
               </li>
             ))}
           </ul>
@@ -133,7 +137,7 @@ export function ProfileDialog({
             />
             Morning briefing, spoken
             {routines.morning && (
-              <input type="time" value={routines.morning} onChange={(e) => setRoutines((r) => ({ ...r, morning: e.target.value }))} />
+              <Input type="time" value={routines.morning} onChange={(e) => setRoutines((r) => ({ ...r, morning: e.target.value }))} />
             )}
           </label>
           <label>
@@ -144,7 +148,7 @@ export function ProfileDialog({
             />
             Evening wrap-up, moves unfinished practice to tomorrow
             {routines.evening && (
-              <input type="time" value={routines.evening} onChange={(e) => setRoutines((r) => ({ ...r, evening: e.target.value }))} />
+              <Input type="time" value={routines.evening} onChange={(e) => setRoutines((r) => ({ ...r, evening: e.target.value }))} />
             )}
           </label>
           <label>
@@ -161,14 +165,13 @@ export function ProfileDialog({
       <ErrorNote message={err} />
       <div className="row">
         <span className="grow" />
-        <button
+        <Button
           type="button"
-          className="primary"
           disabled={!resume.trim() || !role.trim()}
           onClick={() => onSave({ resume: resume.trim(), role: role.trim(), weakTopics: weak, memory, routines })}
         >
           Save profile
-        </button>
+        </Button>
       </div>
     </Modal>
   )

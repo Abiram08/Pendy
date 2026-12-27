@@ -8,6 +8,10 @@ import { JobCard } from './JobDialog'
 import type { Reason } from './LaterModal'
 import { ErrorNote, ReadAloud, Spinner, errorText } from './ui'
 import { RewardPicker } from './Wins'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Checkbox } from '@/components/ui/checkbox'
+import { SparklesIcon, XIcon } from 'lucide-react'
 
 interface Props {
   task: Task
@@ -44,17 +48,20 @@ export function TaskPanel({ task, lang, onUpdate, onLater, onAgent, onConcept, o
   return (
     <aside className="panel" aria-label="Task details">
       <div className="panel-head">
-        <button type="button" className={`check-box ${task.done ? 'on' : ''}`} onClick={onToggle} aria-label="Toggle done">
-          {task.done ? '✓' : ''}
-        </button>
+        <Checkbox
+          checked={task.done}
+          onCheckedChange={onToggle}
+          aria-label="Toggle done"
+          className="mt-2.5 size-5 rounded-md data-[state=checked]:border-success data-[state=checked]:bg-success"
+        />
         <input className="panel-title" value={task.title} onChange={(e) => onUpdate({ title: e.target.value })} aria-label="Title" />
-        <button type="button" className="close static" onClick={onClose} aria-label="Close panel">
-          ×
-        </button>
+        <Button variant="ghost" size="icon" onClick={onClose} aria-label="Close panel">
+          <XIcon />
+        </Button>
       </div>
 
       <div className="row wrap meta">
-        <input type="date" value={task.due ?? ''} onChange={(e) => onUpdate({ due: e.target.value || undefined })} aria-label="Due date" />
+        <Input type="date" value={task.due ?? ''} onChange={(e) => onUpdate({ due: e.target.value || undefined })} aria-label="Due date" />
         {task.urgency && <span className={`urgency u${task.urgency.level}`}>{task.urgency.label}</span>}
         {task.laterCount > 0 && <span className="later-count">Later ×{task.laterCount}</span>}
         {task.tags.map((t) => (
@@ -66,7 +73,7 @@ export function TaskPanel({ task, lang, onUpdate, onLater, onAgent, onConcept, o
 
       <label className="remind">
         <span>⏰ Remind me (spoken)</span>
-        <input
+        <Input
           type="datetime-local"
           value={task.remindAt ?? ''}
           onChange={(e) => onUpdate({ remindAt: e.target.value || undefined, reminded: undefined })}
@@ -79,24 +86,26 @@ export function TaskPanel({ task, lang, onUpdate, onLater, onAgent, onConcept, o
       {!task.done && (
         <div className="panel-actions">
           {task.link && (
-            <a className="btn primary" href={task.link} target="_blank" rel="noreferrer">
-              Open problem
-            </a>
+            <Button asChild>
+              <a href={task.link} target="_blank" rel="noreferrer">
+                Open problem
+              </a>
+            </Button>
           )}
           {task.kind === 'concept' && (
-            <button type="button" className="primary" onClick={onConcept}>
+            <Button type="button" onClick={onConcept}>
               Learn in 5 min
-            </button>
+            </Button>
           )}
-          <button type="button" className={task.link || task.kind === 'concept' ? 'ghost' : 'primary'} onClick={onAgent}>
-            {task.agent ? "✨ Open Pendy's work" : '✨ Let Pendy do it'}
-          </button>
-          <button type="button" className="later-btn" onClick={() => onLater()}>
+          <Button variant={task.link || task.kind === 'concept' ? 'outline' : 'default'} onClick={onAgent}>
+            <SparklesIcon /> {task.agent ? "Open Pendy's work" : 'Let Pendy do it'}
+          </Button>
+          <Button variant="secondary" className="bg-accent text-accent-foreground hover:bg-accent/70" type="button" onClick={() => onLater()}>
             Later…
-          </button>
-          <button type="button" className="ghost" onClick={() => onLater('too_big')}>
+          </Button>
+          <Button variant="outline" type="button" onClick={() => onLater('too_big')}>
             Start with a tiny step
-          </button>
+          </Button>
         </div>
       )}
 
@@ -137,9 +146,9 @@ export function TaskPanel({ task, lang, onUpdate, onLater, onAgent, onConcept, o
           <div className="row wrap">
             <ReadAloud text={src.summary} lang={lang === 'en-IN' ? 'en-IN' : lang} />
             {lang !== 'en-IN' && (
-              <button type="button" className="ghost" onClick={explain} disabled={busy}>
+              <Button variant="outline" type="button" onClick={explain} disabled={busy}>
                 {busy ? <Spinner /> : '文'} Explain in {langName(lang)}
-              </button>
+              </Button>
             )}
           </div>
           {explained && (
@@ -203,9 +212,9 @@ export function TaskPanel({ task, lang, onUpdate, onLater, onAgent, onConcept, o
       )}
       {!task.draft && task.check && <CheckResult check={task.check} />}
 
-      <button type="button" className="link danger" onClick={onDelete}>
+      <Button variant="link" className="mt-8 h-auto p-0 text-destructive" type="button" onClick={onDelete}>
         Delete task
-      </button>
+      </Button>
     </aside>
   )
 }

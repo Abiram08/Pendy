@@ -22,7 +22,7 @@ Pendy is not a job tracker and not a LeetCode app. It removes the setup, so star
 - checks each eligibility rule against your resume: meets, doesn't meet, or "not in your resume";
 - lists the skills the post wants that your resume doesn't show;
 - starts drafting the cover letter or cold email the post asks for, with the right address and subject line;
-- asks you only for what it doesn't have, by voice or text in your language;
+- asks you only for what it doesn't have, with tap-to-answer choices, voice or text in your language;
 - has a second model check the draft against the post *and* your resume, so it can't invent marks, projects or dates;
 - adds follow-ups (for example "practise Docker basics") and a spoken reminder before the deadline.
 
@@ -102,7 +102,7 @@ English, Tamil, Hindi, Telugu, Kannada, Malayalam, Bengali, Marathi, Gujarati, P
 
 Pendy's design is **informed by** this research. The studies did not test Pendy, and we don't claim it cures or has been shown to reduce procrastination.
 
-Ideas borrowed from other apps: step breakdown with a spice-style slider (Goblin Tools), a delay count (Amazing Marvin), preview-before-adding a scanned task (Todoist), a pause before acting (one sec), timed sessions (Focusmate).
+Ideas borrowed from other apps: agent-loop safeguards from [nanobot](https://github.com/HKUDS/nanobot) (answer choices on questions, a guard against repeating the same tool call, one nudge when the model stops without finishing), step breakdown with a spice-style slider (Goblin Tools), a delay count (Amazing Marvin), preview-before-adding a scanned task (Todoist), a pause before acting (one sec), timed sessions (Focusmate).
 
 ## Setup
 
@@ -125,6 +125,8 @@ npm run dev                 # open http://localhost:5173
 ```
 
 ### One-service deploy
+
+The interface uses [shadcn/ui](https://ui.shadcn.com) and Vercel's [AI Elements](https://ai-sdk.dev/elements) (Conversation, Message, Tool, Suggestion, Shimmer) on Tailwind CSS.
 
 The `Dockerfile` builds the React app and serves it from FastAPI on one port:
 

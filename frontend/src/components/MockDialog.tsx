@@ -3,6 +3,9 @@ import { audioName, playBase64, postForm, postJSON } from '../lib/api'
 import type { Profile } from '../lib/profile'
 import { useRecorder } from '../lib/useRecorder'
 import { ErrorNote, Modal, ReadAloud, Spinner, errorText } from './ui'
+import { Button } from '@/components/ui/button'
+import { MicIcon } from 'lucide-react'
+import { cn } from '@/lib/utils'
 
 interface Question {
   question: string
@@ -101,9 +104,14 @@ export function MockDialog({
       {q && !result && !busy && (
         <div className="checkin">
           <p className="muted">Answer out loud, in any language, in about 30 seconds.</p>
-          <button type="button" className={`mic big ${rec.recording ? 'live' : ''}`} onClick={answer}>
-            {rec.recording ? `■ Done (${rec.seconds}s)` : '🎙 Answer'}
-          </button>
+          <Button
+            size="lg"
+            variant={rec.recording ? 'destructive' : 'default'}
+            className={cn('rounded-full', rec.recording && 'animate-pulse')}
+            onClick={answer}
+          >
+            {rec.recording ? `■ Done (${rec.seconds}s)` : <><MicIcon /> Answer</>}
+          </Button>
         </div>
       )}
 
@@ -131,12 +139,12 @@ export function MockDialog({
           </details>
           <div className="row">
             <span className="grow" />
-            <button type="button" className="ghost" onClick={onClose}>
+            <Button variant="outline" type="button" onClick={onClose}>
               Done for now
-            </button>
-            <button type="button" className="primary" onClick={() => setRound((n) => n + 1)}>
+            </Button>
+            <Button type="button" onClick={() => setRound((n) => n + 1)}>
               Another question
-            </button>
+            </Button>
           </div>
         </div>
       )}

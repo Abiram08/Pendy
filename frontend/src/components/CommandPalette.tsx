@@ -1,4 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { Input } from '@/components/ui/input'
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
+import { cn } from '@/lib/utils'
 
 export interface Command {
   id: string
@@ -25,9 +28,11 @@ export function CommandPalette({ commands, onClose }: { commands: Command[]; onC
   }
 
   return (
-    <div className="overlay top" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="palette" role="dialog" aria-label="Commands">
-        <input
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent showCloseButton={false} aria-describedby={undefined} className="top-[14vh] translate-y-0 gap-0 overflow-hidden p-0 sm:max-w-xl">
+        <DialogTitle className="sr-only">Commands</DialogTitle>
+        <Input
+          className="h-12 rounded-none border-0 border-b px-4 text-base shadow-none focus-visible:ring-0"
           ref={input}
           value={q}
           placeholder="Type a command…"
@@ -42,18 +47,23 @@ export function CommandPalette({ commands, onClose }: { commands: Command[]; onC
             if (e.key === 'Enter') run(list[i])
           }}
         />
-        <ul>
+        <ul className="max-h-[50vh] overflow-y-auto p-1.5">
           {list.map((c, n) => (
             <li key={c.id}>
-              <button type="button" className={n === i ? 'active' : ''} onMouseEnter={() => setI(n)} onClick={() => run(c)}>
+              <button
+                type="button"
+                className={cn('flex w-full items-center justify-between rounded-md px-3 py-2 text-left text-sm', n === i && 'bg-accent text-accent-foreground')}
+                onMouseEnter={() => setI(n)}
+                onClick={() => run(c)}
+              >
                 <span>{c.label}</span>
                 {c.hint && <kbd>{c.hint}</kbd>}
               </button>
             </li>
           ))}
-          {list.length === 0 && <li className="muted empty">No matching command</li>}
+          {list.length === 0 && <li className="p-3 text-sm text-muted-foreground">No matching command</li>}
         </ul>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   )
 }

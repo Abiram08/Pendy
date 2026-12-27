@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { postJSON } from '../lib/api'
 import type { Task } from '../lib/store'
 import { ErrorNote, Modal, ReadAloud, Spinner, errorText } from './ui'
+import { Button } from '@/components/ui/button'
 
 interface Lesson {
   explainer: string
@@ -55,15 +56,15 @@ export function ConceptDialog({
           {showHint ? (
             <p className="muted">{lesson.answer_hint}</p>
           ) : (
-            <button type="button" className="link" onClick={() => setShowHint(true)}>
+            <Button variant="link" className="h-auto p-0 text-muted-foreground" type="button" onClick={() => setShowHint(true)}>
               Show how to answer
-            </button>
+            </Button>
           )}
           <div className="row">
             <span className="grow" />
-            <button type="button" className="primary" onClick={onDone}>
+            <Button type="button" onClick={onDone}>
               Got it, mark done
-            </button>
+            </Button>
           </div>
         </div>
       )}

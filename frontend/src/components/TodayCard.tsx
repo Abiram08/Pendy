@@ -4,6 +4,8 @@ import { pickProblem, problemLink } from '../lib/problems'
 import type { Profile } from '../lib/profile'
 import { newTask, type Task } from '../lib/store'
 import { ErrorNote, Spinner, errorText } from './ui'
+import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 
 export interface TodayPlan {
   date: string
@@ -135,17 +137,17 @@ export function TodayCard({ profile, tasks, lang, onAdd, onOpen, onToggle, onAge
         )}
         <span className="grow" />
         {plan && !busy && (
-          <button type="button" className="link small" onClick={() => void make()}>
+          <Button variant="link" size="sm" className="h-auto p-0 text-muted-foreground" type="button" onClick={() => void make()}>
             Pick again
-          </button>
+          </Button>
         )}
       </div>
       {busy && <Spinner label="Pendy is picking today's three from your deadlines and weak topics" />}
       <ErrorNote message={err} />
       {err && (
-        <button type="button" className="ghost" onClick={() => void make()}>
+        <Button variant="outline" type="button" onClick={() => void make()}>
           Try again
-        </button>
+        </Button>
       )}
       {plan && (
         <div className="bar">
@@ -159,9 +161,12 @@ export function TodayCard({ profile, tasks, lang, onAdd, onOpen, onToggle, onAge
               <span className="today-label">{label}</span>
               {t ? (
                 <>
-                  <button type="button" className={`check-box ${t.done ? 'on' : ''}`} onClick={() => onToggle(t)} aria-label="Toggle done">
-                    {t.done ? '✓' : ''}
-                  </button>
+                  <Checkbox
+                    checked={t.done}
+                    onCheckedChange={() => onToggle(t)}
+                    aria-label="Toggle done"
+                    className="size-5 rounded-md data-[state=checked]:border-success data-[state=checked]:bg-success"
+                  />
                   <span className="grow">
                     <button type="button" className="link-plain" onClick={() => onOpen(t)}>
                       {t.title}
@@ -169,19 +174,21 @@ export function TodayCard({ profile, tasks, lang, onAdd, onOpen, onToggle, onAge
                     {why && <small className="muted">{why}</small>}
                   </span>
                   {!t.done && t.kind === 'application' && (
-                    <button type="button" className="do-btn" onClick={() => onAgent(t)}>
+                    <Button type="button" onClick={() => onAgent(t)}>
                       {t.agent ? 'Open draft' : 'Draft it'}
-                    </button>
+                    </Button>
                   )}
                   {!t.done && t.kind === 'coding' && t.link && (
-                    <a className="btn ghost" href={t.link} target="_blank" rel="noreferrer">
-                      Open problem
-                    </a>
+                    <Button variant="outline" asChild>
+                      <a href={t.link} target="_blank" rel="noreferrer">
+                        Open problem
+                      </a>
+                    </Button>
                   )}
                   {!t.done && t.kind === 'concept' && (
-                    <button type="button" className="ghost" onClick={() => onConcept(t)}>
+                    <Button variant="outline" type="button" onClick={() => onConcept(t)}>
                       Learn in 5 min
-                    </button>
+                    </Button>
                   )}
                 </>
               ) : (

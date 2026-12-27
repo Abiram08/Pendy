@@ -1,4 +1,12 @@
+import { BriefcaseIcon, CalendarIcon, ClockIcon, FileTextIcon, LockIcon, MicIcon, PlayIcon, SparklesIcon, UnlockIcon, UserIcon } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Suggestion } from '@/components/ai-elements/suggestion'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent } from '@/components/ui/card'
+import { Checkbox } from '@/components/ui/checkbox'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { cn } from '@/lib/utils'
 import { AgentRun } from './components/AgentRun'
 import { CommandPalette, type Command } from './components/CommandPalette'
 import { DubDialog } from './components/DubDialog'
@@ -316,13 +324,13 @@ export default function App() {
   return (
     <div className={`app ${current ? 'with-panel' : ''}`}>
       <nav className="side">
-        <div className="brand">
-          <span className="logo" aria-hidden>
+        <div className="flex items-center gap-2 text-xl font-extrabold tracking-tight">
+          <span className="text-2xl text-brand" aria-hidden>
             ◔
           </span>
           Pendy
         </div>
-        <p className="tagline">Your placement-prep agent. It does the setup; you just start.</p>
+        <p className="-mt-2 mb-1 text-sm text-muted-foreground">Your placement-prep agent. It does the setup; you just start.</p>
         <div className="buddy">
           <Mascot mood={mood} />
           <p className="bubble">{moodLine(mood, overdue?.title)}</p>
@@ -330,42 +338,51 @@ export default function App() {
         <button type="button" className="levelbar-btn" onClick={() => setView('wins')} aria-label="Your wins">
           <LevelBar wins={wins} />
         </button>
-        <ul className="views">
+        <ul className="space-y-0.5">
           {VIEWS.map((v) => (
             <li key={v.id}>
-              <button type="button" className={view === v.id ? 'active' : ''} onClick={() => setView(v.id)}>
+              <Button
+                variant="ghost"
+                className={cn('w-full justify-between font-normal', view === v.id && 'bg-card font-semibold shadow-xs ring-1 ring-border')}
+                onClick={() => setView(v.id)}
+              >
                 {v.label}
-                <span className="count">{v.id === 'wins' ? `✨${wins.sparks}` : tasks.filter((t) => inView(t, v.id)).length}</span>
-              </button>
+                <span className="text-xs text-muted-foreground">{v.id === 'wins' ? `✨${wins.sparks}` : tasks.filter((t) => inView(t, v.id)).length}</span>
+              </Button>
             </li>
           ))}
         </ul>
-        <div className="side-actions">
-          <button type="button" className="primary" onClick={openJob}>
-            + Add a job post
-          </button>
-          <button type="button" className="ghost" onClick={openMock}>
-            Voice mock question
-          </button>
-          <button type="button" className="ghost" onClick={() => setEditProfile(true)}>
-            {profile ? 'Your profile' : 'Set up your profile'}
-          </button>
+        <div className="flex flex-col gap-2">
+          <Button onClick={openJob}>
+            <BriefcaseIcon /> Add a job post
+          </Button>
+          <Button variant="outline" onClick={openMock}>
+            <MicIcon /> Voice mock question
+          </Button>
+          <Button variant="outline" onClick={() => setEditProfile(true)}>
+            <UserIcon /> {profile ? 'Your profile' : 'Set up your profile'}
+          </Button>
           {health?.dubbing && (
-            <button type="button" className="ghost" onClick={() => setDub(true)}>
-              ▶ Dub a tutorial
-            </button>
+            <Button variant="outline" onClick={() => setDub(true)}>
+              <PlayIcon /> Dub a tutorial
+            </Button>
           )}
         </div>
-        <label className="lang">
-          <span>Your language</span>
-          <select value={lang} onChange={(e) => setLang(e.target.value)}>
-            {LANGS.map((l) => (
-              <option key={l.code} value={l.code}>
-                {l.native} · {l.name}
-              </option>
-            ))}
-          </select>
-        </label>
+        <div className="flex flex-col gap-1">
+          <span className="text-xs text-muted-foreground">Your language</span>
+          <Select value={lang} onValueChange={setLang}>
+            <SelectTrigger className="w-full bg-card" aria-label="Your language">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {LANGS.map((l) => (
+                <SelectItem key={l.code} value={l.code}>
+                  {l.native} · {l.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
         <p className="keys">
           <kbd>Ctrl</kbd>+<kbd>K</kbd> commands · <kbd>N</kbd> new · <kbd>J</kbd>/<kbd>K</kbd> move · <kbd>L</kbd> later · <kbd>X</kbd> done
         </p>
@@ -374,31 +391,32 @@ export default function App() {
 
       <main className="main">
         {health && !health.key_set && (
-          <p className="banner">This server has no Sarvam API key yet, so AI features will show an error. Typing tasks still works.</p>
+          <p className="mb-4 rounded-lg bg-warn-soft px-4 py-2 text-sm text-destructive">This server has no Sarvam API key yet, so AI features will show an error. Typing tasks still works.</p>
         )}
-        <h1>{VIEWS.find((v) => v.id === view)?.label}</h1>
-        <p className="date">{new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+        <h1 className="text-3xl font-bold tracking-tight">{VIEWS.find((v) => v.id === view)?.label}</h1>
+        <p className="mt-1 mb-6 text-muted-foreground">{new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
 
         {view === 'wins' && <WinsView wins={wins} tasks={tasks} earned={earned} activity={activity.entries} />}
         {view !== 'wins' && (
           <>
         {awayNotes.length > 0 && (view === 'focus' || view === 'today') && (
-          <section className="away">
-            <div className="row">
-              <h3>Pendy did this for you</h3>
-              <span className="grow" />
-              <button type="button" className="link small" onClick={() => setView('wins')}>
+          <Card className="mb-4 gap-2 border-success/30 bg-success-soft py-3">
+            <CardContent className="px-4">
+            <div className="mb-1 flex items-center">
+              <h3 className="flex-1 text-sm font-semibold">Pendy did this for you</h3>
+              <Button variant="link" size="sm" className="h-auto p-0 text-muted-foreground" onClick={() => setView('wins')}>
                 See all
-              </button>
+              </Button>
             </div>
-            <ul className="plain">
+            <ul className="space-y-1 text-sm">
               {awayNotes.map((e) => (
                 <li key={e.at}>
-                  <span className="muted">{new Date(e.at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}</span> {e.text}
+                  <span className="text-muted-foreground">{new Date(e.at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}</span> {e.text}
                 </li>
               ))}
             </ul>
-          </section>
+            </CardContent>
+          </Card>
         )}
         {profile && (view === 'focus' || view === 'today') && (
           <TodayCard
@@ -413,7 +431,7 @@ export default function App() {
           />
         )}
         <form
-          className="composer"
+          className="flex items-center gap-2 rounded-xl border bg-card py-1.5 pr-1.5 pl-4 shadow-xs focus-within:border-brand focus-within:ring-3 focus-within:ring-ring/20"
           onSubmit={(e) => {
             e.preventDefault()
             if (text.trim() === '/') {
@@ -422,9 +440,10 @@ export default function App() {
             } else addFromLine(text)
           }}
         >
-          <span className="box" aria-hidden />
+          <SparklesIcon className="size-4 shrink-0 text-brand" aria-hidden />
           <input
             ref={input}
+            className="min-w-0 flex-1 bg-transparent py-2 text-base outline-none placeholder:text-muted-foreground"
             value={text}
             onChange={(e) => {
               if (e.target.value === '/') {
@@ -445,88 +464,122 @@ export default function App() {
             aria-label="New task"
           />
           <MicButton lang={lang} compact onText={addFromVoice} />
-          <button type="button" className="primary do-it" disabled={!text.trim()} onClick={() => addFromLine(text, true)} title="Ctrl+Enter">
-            ✨ Do it
-          </button>
+          <Button disabled={!text.trim()} onClick={() => addFromLine(text, true)} title="Ctrl+Enter">
+            <SparklesIcon /> Do it
+          </Button>
         </form>
-        <p className="composer-hint">
+        <p className="mt-2 mb-6 flex min-h-6 flex-wrap items-center gap-1.5 text-sm">
           {text.trim() ? (
             <>
-              {preview.due && <span className="chip">📅 {friendlyDate(preview.due)}</span>}
-              {preview.remindAt && <span className="chip">⏰ {friendlyDateTime(preview.remindAt)}</span>}
+              {preview.due && (
+                <Badge variant="secondary" className="bg-accent text-accent-foreground">
+                  <CalendarIcon /> {friendlyDate(preview.due)}
+                </Badge>
+              )}
+              {preview.remindAt && (
+                <Badge variant="secondary" className="bg-accent text-accent-foreground">
+                  <ClockIcon /> {friendlyDateTime(preview.remindAt)}
+                </Badge>
+              )}
               {preview.tags.map((t) => (
-                <span key={t} className="chip">
+                <Badge key={t} variant="secondary" className="bg-accent text-accent-foreground">
                   #{t}
-                </span>
+                </Badge>
               ))}
-              <span className="muted">Enter adds it to your list · Ctrl+Enter or ✨ Do it and Pendy does it</span>
+              <span className="text-muted-foreground">Enter adds it to your list · Ctrl+Enter or ✨ Do it and Pendy does it</span>
             </>
           ) : busy ? (
             <Spinner label={busy} />
           ) : (
-            <span className="muted">
+            <span className="text-muted-foreground">
               Tell Pendy what needs doing and press <b>✨ Do it</b>, or Enter to just add it. <code>@friday</code> date, <code>5pm</code> spoken reminder, <code>#tag</code>, <code>/</code> commands, 🎙 any language
             </span>
           )}
         </p>
 
         {tasks.length === 0 && (
-          <div className="empty-state">
-            <h2>What placement task have you been putting off?</h2>
-            <p className="muted">
+          <Card className="border-dashed text-center">
+            <CardContent className="flex flex-col items-center gap-4 py-4">
+            <h2 className="text-xl font-semibold">What placement task have you been putting off?</h2>
+            <p className="max-w-md text-muted-foreground">
               Drop in a job post and Pendy checks your eligibility, spots missing skills and drafts the application.
               Or tell it any task. It asks only what it needs, in your language, and you make the final click.
             </p>
-            <div className="examples">
+            <div className="flex flex-col items-center gap-2">
               {EXAMPLES.map((ex) => (
-                <button type="button" key={ex} className="chip-btn" onClick={() => addFromLine(ex, true)}>
-                  ✨ {ex}
-                </button>
+                <Suggestion key={ex} suggestion={ex} className="h-auto py-1.5 whitespace-normal" onClick={(v) => addFromLine(v, true)}>
+                  <SparklesIcon className="text-brand" /> {ex}
+                </Suggestion>
               ))}
             </div>
-            <button type="button" className="primary" onClick={openJob}>
-              Drop in a job post and let Pendy draft the application
-            </button>
-          </div>
+            <Button onClick={openJob}>
+              <BriefcaseIcon /> Drop in a job post and let Pendy draft the application
+            </Button>
+            </CardContent>
+          </Card>
         )}
 
         {groups.map(([name, list]) => (
-          <section key={name} className="group">
-            <h3>{name}</h3>
-            <ul className="tasks">
+          <section key={name}>
+            <h3 className="mt-6 mb-1.5 text-xs font-semibold tracking-wider text-muted-foreground uppercase">{name}</h3>
+            <ul>
               {list.map((t) => (
-                <li key={t.id} className={`task ${t.id === selected ? 'selected' : ''} ${t.done ? 'done' : ''}`}>
-                  <button type="button" className={`check-box ${t.done ? 'on' : ''}`} onClick={() => toggle(t)} aria-label={t.done ? 'Mark not done' : 'Mark done'}>
-                    {t.done ? '✓' : ''}
-                  </button>
-                  <button type="button" className="task-main" onClick={() => setSelected(t.id === selected ? null : t.id)}>
-                    <span className="task-title">{t.title}</span>
-                    <span className="task-meta">
-                      {t.due && <span className={`due ${(daysUntil(t.due) ?? 1) < 0 ? 'late' : ''}`}>{friendlyDate(t.due)}</span>}
-                      {t.urgency && !t.done && <span className={`urgency u${t.urgency.level}`}>{t.urgency.label}</span>}
-                      {t.remindAt && !t.done && <span className="tag">⏰ {friendlyDateTime(t.remindAt)}</span>}
-                      {t.reward && <span className="tag">{t.done ? '🔓' : '🔒'} {t.reward}</span>}
-                      {t.source && <span className="tag">📄 scanned</span>}
-                      {t.agent?.status === 'done' && <span className="tag agent-tag">✨ Pendy did the work</span>}
-                      {t.agent?.status === 'asking' && <span className="tag agent-tag">✨ Pendy needs you</span>}
-                      {t.draft && !t.agent && <span className="tag">✎ draft</span>}
-                      {t.plan && <span className="tag">◷ planned</span>}
-                      {t.laterCount > 0 && <span className="later-count">Later ×{t.laterCount}</span>}
-                      {t.tags.filter((g) => g !== 'scanned').map((g) => (
-                        <span key={g} className="tag">
-                          #{g}
+                <li
+                  key={t.id}
+                  className={cn(
+                    'group/task flex items-center gap-3 rounded-lg px-2 py-1 hover:bg-foreground/[0.03]',
+                    t.id === selected && 'bg-card ring-1 ring-border',
+                  )}
+                >
+                  <Checkbox
+                    checked={t.done}
+                    onCheckedChange={() => toggle(t)}
+                    aria-label={t.done ? 'Mark not done' : 'Mark done'}
+                    className="size-5 rounded-md data-[state=checked]:border-success data-[state=checked]:bg-success"
+                  />
+                  <button type="button" className="flex min-w-0 flex-1 flex-col gap-0.5 py-1.5 text-left" onClick={() => setSelected(t.id === selected ? null : t.id)}>
+                    <span className={cn('text-[15px]', t.done && 'text-muted-foreground line-through')}>{t.title}</span>
+                    <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                      {t.due && <span className={cn((daysUntil(t.due) ?? 1) < 0 && 'font-semibold text-destructive')}>{friendlyDate(t.due)}</span>}
+                      {t.urgency && !t.done && <UrgencyBadge u={t.urgency} />}
+                      {t.remindAt && !t.done && (
+                        <span className="inline-flex items-center gap-1">
+                          <ClockIcon className="size-3" /> {friendlyDateTime(t.remindAt)}
                         </span>
+                      )}
+                      {t.reward && (
+                        <span className="inline-flex items-center gap-1">
+                          {t.done ? <UnlockIcon className="size-3" /> : <LockIcon className="size-3" />} {t.reward}
+                        </span>
+                      )}
+                      {t.source && (
+                        <span className="inline-flex items-center gap-1">
+                          <FileTextIcon className="size-3" /> scanned
+                        </span>
+                      )}
+                      {t.agent?.status === 'done' && <span className="font-semibold text-accent-foreground">✨ Pendy did the work</span>}
+                      {t.agent?.status === 'asking' && <span className="font-semibold text-accent-foreground">✨ Pendy needs you</span>}
+                      {t.draft && !t.agent && <span>✎ draft</span>}
+                      {t.plan && <span>◷ planned</span>}
+                      {t.laterCount > 0 && <span className="font-semibold text-accent-foreground">Later ×{t.laterCount}</span>}
+                      {t.tags.filter((g) => g !== 'scanned').map((g) => (
+                        <span key={g}>#{g}</span>
                       ))}
                     </span>
                   </button>
                   {!t.done && (
-                    <span className="row-actions">
-                      <button type="button" className="do-btn small" onClick={() => setAgentFor(t.id)} title="Let Pendy do it (D)">
-                        ✨ {t.agent ? 'Open' : 'Do it'}
-                      </button>
-                      <button type="button" className="later-btn small" onClick={() => setLater({ id: t.id })}>
+                    <span
+                      className={cn(
+                        'flex gap-1.5 opacity-0 transition-opacity group-hover/task:opacity-100 focus-within:opacity-100 max-md:opacity-100',
+                        t.id === selected && 'opacity-100',
+                      )}
+                    >
+                      <Button size="sm" onClick={() => setAgentFor(t.id)} title="Let Pendy do it (D)">
+                        <SparklesIcon /> {t.agent ? 'Open' : 'Do it'}
+                      </Button>
+                      <Button size="sm" variant="secondary" className="bg-accent text-accent-foreground hover:bg-accent/70" onClick={() => setLater({ id: t.id })}>
                         Later
-                      </button>
+                      </Button>
                     </span>
                   )}
                 </li>
@@ -534,7 +587,7 @@ export default function App() {
             </ul>
           </section>
         ))}
-        {tasks.length > 0 && visible.length === 0 && <p className="muted pad">Nothing here. Enjoy it.</p>}
+        {tasks.length > 0 && visible.length === 0 && <p className="py-4 text-muted-foreground">Nothing here. Enjoy it.</p>}
           </>
         )}
       </main>
@@ -658,10 +711,29 @@ export default function App() {
       {dub && <DubDialog lang={lang} onClose={() => setDub(false)} />}
       {palette && <CommandPalette commands={commands} onClose={() => setPalette(false)} />}
       {toast && (
-        <div className="toast" role="status">
+        <div
+          className="fixed bottom-6 left-1/2 z-[60] max-w-[90vw] -translate-x-1/2 rounded-full bg-primary px-5 py-2.5 text-sm text-primary-foreground shadow-lg"
+          role="status"
+        >
           {toast}
         </div>
       )}
     </div>
+  )
+}
+
+const URGENCY_TONE = [
+  'bg-muted text-muted-foreground',
+  'bg-sky-50 text-sky-800',
+  'bg-amber-50 text-amber-800',
+  'bg-accent text-accent-foreground',
+  'bg-warn-soft text-destructive',
+]
+
+function UrgencyBadge({ u }: { u: Urgency }) {
+  return (
+    <Badge variant="secondary" className={cn('rounded-full px-2 py-0 text-[11px]', URGENCY_TONE[u.level] ?? URGENCY_TONE[0])}>
+      {u.label}
+    </Badge>
   )
 }
