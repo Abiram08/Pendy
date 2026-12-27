@@ -27,8 +27,15 @@ class _Text(HTMLParser):
         self.in_ld = False
         self.title = ""
         self.in_title = False
+        self.href = ""
+        self.link_text = ""
 
     def handle_starttag(self, tag, attrs):
+        if tag == "a":
+            self.href = dict(attrs).get("href") or ""
+            self.link_text = ""
+        if tag == "dd":
+            self.parts.append(": ")
         if tag == "script" and ("type", "application/ld+json") in attrs:
             self.in_ld = True
             self.ld.append("")
@@ -40,6 +47,10 @@ class _Text(HTMLParser):
             self.parts.append("\n")
 
     def handle_endtag(self, tag):
+        if tag == "a" and self.href.startswith("http") and "apply" in self.link_text.lower() and not self.skip:
+            # Keep where the Apply button really goes: aggregators link out to the company's own page.
+            self.parts.append(f" ({self.href})")
+            self.href = ""
         if tag == "script" and self.in_ld:
             self.in_ld = False
         elif tag in SKIP and self.skip:
@@ -56,6 +67,7 @@ class _Text(HTMLParser):
             self.title += data
         elif not self.skip:
             self.parts.append(data)
+            self.link_text += data
 
 
 def _plain(html: str) -> str:
