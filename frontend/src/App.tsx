@@ -1,0 +1,394 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { CommandPalette, type Command } from './components/CommandPalette'
+import { DubDialog } from './components/DubDialog'
+import { LaterModal, type Reason } from './components/LaterModal'
+import { ScanDialog } from './components/ScanDialog'
+import { TaskPanel } from './components/TaskPanel'
+import { MicButton, Spinner, errorText } from './components/ui'
+import { getJSON, postJSON } from './lib/api'
+import { daysUntil, friendlyDate, parseLine } from './lib/dates'
+import { LANGS } from './lib/langs'
+import { newTask, usePref, useTasks, type Task, type Urgency } from './lib/store'
+
+type View = 'focus' | 'today' | 'upcoming' | 'done'
+
+const VIEWS: { id: View; label: string }[] = [
+  { id: 'focus', label: 'Everything' },
+  { id: 'today', label: 'Today' },
+  { id: 'upcoming', label: 'Upcoming' },
+  { id: 'done', label: 'Done' },
+]
+
+const CHEERS = [
+  "Done. That's one less thing on your mind.",
+  'Finished! Future you says thanks.',
+  'Off the list. Nice work.',
+]
+
+function rank(t: Task): number {
+  const urgent = t.urgency?.level ?? 1
+  const d = daysUntil(t.due)
+  return -urgent * 100 + (d === null ? 60 : Math.max(-30, Math.min(d, 59)))
+}
+
+function inView(t: Task, view: View): boolean {
+  const d = daysUntil(t.due)
+  if (view === 'done') return t.done
+  if (t.done) return false
+  if (view === 'today') return (d !== null && d <= 0) || (t.urgency?.level ?? 0) >= 4
+  if (view === 'upcoming') return d !== null && d > 0
+  return true
+}
+
+function group(t: Task): string {
+  const d = daysUntil(t.due)
+  if (t.done) return 'Done'
+  if (d === null) return 'Anytime'
+  if (d < 0) return 'Overdue'
+  if (d === 0) return 'Today'
+  if (d <= 7) return 'This week'
+  return 'Later on'
+}
+
+const GROUP_ORDER = ['Overdue', 'Today', 'This week', 'Later on', 'Anytime', 'Done']
+
+export default function App() {
+  const { tasks, add, update, remove } = useTasks()
+  const [lang, setLang] = usePref<string>('lang', 'en-IN')
+  const [view, setView] = usePref<View>('view', 'focus')
+  const [text, setText] = useState('')
+  const [selected, setSelected] = useState<string | null>(null)
+  const [later, setLater] = useState<{ id: string; start?: Reason } | null>(null)
+  const [scan, setScan] = useState<null | { sample?: boolean }>(null)
+  const [dub, setDub] = useState(false)
+  const [palette, setPalette] = useState(false)
+  const [toast, setToast] = useState('')
+  const [busy, setBusy] = useState('')
+  const [health, setHealth] = useState<{ key_set: boolean; dubbing: boolean } | null>(null)
+  const input = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    getJSON<{ key_set: boolean; dubbing: boolean }>('/api/health').then(setHealth).catch(() => setHealth({ key_set: false, dubbing: false }))
+  }, [])
+
+  const flash = useCallback((msg: string) => {
+    setToast(msg)
+    window.setTimeout(() => setToast(''), 3500)
+  }, [])
+
+  // Nudge at if-then plan times while the tab is open.
+  useEffect(() => {
+    const timers = tasks
+      .filter((t) => t.plan && !t.done)
+      .map((t) => {
+        const ms = new Date(t.plan!.when).getTime() - Date.now()
+        if (ms <= 0 || ms > 86400000) return 0
+        return window.setTimeout(() => {
+          const body = t.plan!.plan
+          if ('Notification' in window && Notification.permission === 'granted') new Notification(`Pendy: ${t.title}`, { body })
+          flash(`It's time: ${body}`)
+        }, ms)
+      })
+    return () => timers.forEach(clearTimeout)
+  }, [tasks, flash])
+
+  const visible = useMemo(
+    () => tasks.filter((t) => inView(t, view)).sort((a, b) => rank(a) - rank(b)),
+    [tasks, view],
+  )
+  const groups = useMemo(() => {
+    const map = new Map<string, Task[]>()
+    for (const t of visible) map.set(group(t), [...(map.get(group(t)) ?? []), t])
+    return GROUP_ORDER.filter((g) => map.has(g)).map((g) => [g, map.get(g)!] as const)
+  }, [visible])
+
+  const current = tasks.find((t) => t.id === selected) ?? null
+  const laterTask = tasks.find((t) => t.id === later?.id) ?? null
+
+  function score(t: Task) {
+    postJSON<Urgency>('/api/urgency', { title: t.title, due: t.due ?? '', context: t.tags.join(' ') })
+      .then((u) => update(t.id, { urgency: u }))
+      .catch(() => undefined)
+  }
+
+  function addFromLine(raw: string) {
+    const parsed = parseLine(raw)
+    if (!parsed.title) return
+    const t = newTask(parsed)
+    add(t)
+    score(t)
+    setText('')
+  }
+
+  async function addFromVoice(said: string) {
+    setBusy('Understanding your task')
+    try {
+      const r = await postJSON<{ title: string; due: string; tags: string[]; urgency: Urgency }>('/api/task/parse', { text: said, lang })
+      add(newTask({ title: r.title, due: r.due || undefined, tags: r.tags, urgency: r.urgency }))
+      flash(`Added: ${r.title}`)
+    } catch (e) {
+      flash(errorText(e))
+    } finally {
+      setBusy('')
+    }
+  }
+
+  function toggle(t: Task) {
+    update(t.id, { done: !t.done })
+    if (!t.done) flash(CHEERS[Math.floor(Math.random() * CHEERS.length)])
+  }
+
+  const commands: Command[] = [
+    { id: 'new', label: 'New task', hint: 'N', run: () => input.current?.focus() },
+    { id: 'scan', label: 'Scan a notice, form or bill', hint: 'S', run: () => setScan({}) },
+    { id: 'sample', label: 'Try the sample scholarship notice', run: () => setScan({ sample: true }) },
+    ...(current && !current.done
+      ? [
+          { id: 'later', label: `Later… (${current.title})`, hint: 'L', run: () => setLater({ id: current.id }) },
+          { id: 'done', label: `Mark done (${current.title})`, hint: 'X', run: () => toggle(current) },
+        ]
+      : []),
+    ...VIEWS.map((v) => ({ id: `view-${v.id}`, label: `Show ${v.label}`, run: () => setView(v.id) })),
+    ...(health?.dubbing ? [{ id: 'dub', label: 'Dub a tutorial into my language', run: () => setDub(true) }] : []),
+    ...LANGS.map((l) => ({ id: `lang-${l.code}`, label: `Language: ${l.native} (${l.name})`, run: () => setLang(l.code) })),
+  ]
+
+  // Keyboard-first: Ctrl+K or / for commands, N new, S scan, J/K move, L later, X done, Esc close.
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      const typing = e.target instanceof HTMLElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        setPalette((p) => !p)
+        return
+      }
+      if (e.key === 'Escape') {
+        if (palette || later || scan || dub) return
+        setSelected(null)
+        return
+      }
+      if (typing || palette || later || scan || dub || e.ctrlKey || e.metaKey || e.altKey) return
+      const k = e.key.toLowerCase()
+      const idx = visible.findIndex((t) => t.id === selected)
+      if (e.key === '/') {
+        e.preventDefault()
+        setPalette(true)
+      } else if (k === 'n') {
+        e.preventDefault()
+        input.current?.focus()
+      } else if (k === 's') setScan({})
+      else if (k === 'j' || e.key === 'ArrowDown') setSelected(visible[Math.min(idx + 1, visible.length - 1)]?.id ?? null)
+      else if (k === 'k' || e.key === 'ArrowUp') setSelected(visible[Math.max(idx - 1, 0)]?.id ?? null)
+      else if (k === 'l' && current && !current.done) setLater({ id: current.id })
+      else if (k === 'x' && current) toggle(current)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  })
+
+  const preview = parseLine(text)
+
+  return (
+    <div className={`app ${current ? 'with-panel' : ''}`}>
+      <nav className="side">
+        <div className="brand">
+          <span className="logo" aria-hidden>
+            ◔
+          </span>
+          Pendy
+        </div>
+        <p className="tagline">Start the task you keep putting off.</p>
+        <ul className="views">
+          {VIEWS.map((v) => (
+            <li key={v.id}>
+              <button type="button" className={view === v.id ? 'active' : ''} onClick={() => setView(v.id)}>
+                {v.label}
+                <span className="count">{tasks.filter((t) => inView(t, v.id)).length}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+        <div className="side-actions">
+          <button type="button" className="primary" onClick={() => setScan({})}>
+            ⧉ Scan a notice
+          </button>
+          {health?.dubbing && (
+            <button type="button" className="ghost" onClick={() => setDub(true)}>
+              ▶ Dub a tutorial
+            </button>
+          )}
+        </div>
+        <label className="lang">
+          <span>Your language</span>
+          <select value={lang} onChange={(e) => setLang(e.target.value)}>
+            {LANGS.map((l) => (
+              <option key={l.code} value={l.code}>
+                {l.native} · {l.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <p className="keys">
+          <kbd>Ctrl</kbd>+<kbd>K</kbd> commands · <kbd>N</kbd> new · <kbd>J</kbd>/<kbd>K</kbd> move · <kbd>L</kbd> later · <kbd>X</kbd> done
+        </p>
+        <p className="powered">Powered by Sarvam AI</p>
+      </nav>
+
+      <main className="main">
+        {health && !health.key_set && (
+          <p className="banner">This server has no Sarvam API key yet, so AI features will show an error. Typing tasks still works.</p>
+        )}
+        <h1>{VIEWS.find((v) => v.id === view)?.label}</h1>
+        <p className="date">{new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+
+        <form
+          className="composer"
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (text.trim() === '/') {
+              setText('')
+              setPalette(true)
+            } else addFromLine(text)
+          }}
+        >
+          <span className="box" aria-hidden />
+          <input
+            ref={input}
+            value={text}
+            onChange={(e) => {
+              if (e.target.value === '/') {
+                setText('')
+                setPalette(true)
+                return
+              }
+              setText(e.target.value)
+            }}
+            onKeyDown={(e) => e.key === 'Escape' && input.current?.blur()}
+            placeholder="Pay the electricity bill @friday #home"
+            aria-label="New task"
+          />
+          <MicButton lang={lang} compact onText={addFromVoice} />
+        </form>
+        <p className="composer-hint">
+          {text.trim() ? (
+            <>
+              {preview.due && <span className="chip">📅 {friendlyDate(preview.due)}</span>}
+              {preview.tags.map((t) => (
+                <span key={t} className="chip">
+                  #{t}
+                </span>
+              ))}
+              <span className="muted">Enter to add</span>
+            </>
+          ) : busy ? (
+            <Spinner label={busy} />
+          ) : (
+            <span className="muted">
+              <code>@friday</code> sets a date, <code>#tag</code> files it, <code>/</code> opens commands, 🎙 speak in any language
+            </span>
+          )}
+        </p>
+
+        {tasks.length === 0 && (
+          <div className="empty-state">
+            <h2>What have you been putting off?</h2>
+            <p className="muted">
+              Type it above, say it, or scan the notice that's been sitting on your table. When you're about to press
+              <b> Later</b>, Pendy asks why and helps with exactly that.
+            </p>
+            <button type="button" className="primary" onClick={() => setScan({ sample: true })}>
+              Try it with a sample scholarship notice
+            </button>
+          </div>
+        )}
+
+        {groups.map(([name, list]) => (
+          <section key={name} className="group">
+            <h3>{name}</h3>
+            <ul className="tasks">
+              {list.map((t) => (
+                <li key={t.id} className={`task ${t.id === selected ? 'selected' : ''} ${t.done ? 'done' : ''}`}>
+                  <button type="button" className={`check-box ${t.done ? 'on' : ''}`} onClick={() => toggle(t)} aria-label={t.done ? 'Mark not done' : 'Mark done'}>
+                    {t.done ? '✓' : ''}
+                  </button>
+                  <button type="button" className="task-main" onClick={() => setSelected(t.id === selected ? null : t.id)}>
+                    <span className="task-title">{t.title}</span>
+                    <span className="task-meta">
+                      {t.due && <span className={`due ${(daysUntil(t.due) ?? 1) < 0 ? 'late' : ''}`}>{friendlyDate(t.due)}</span>}
+                      {t.urgency && !t.done && <span className={`urgency u${t.urgency.level}`}>{t.urgency.label}</span>}
+                      {t.source && <span className="tag">📄 scanned</span>}
+                      {t.draft && <span className="tag">✎ draft</span>}
+                      {t.plan && <span className="tag">◷ planned</span>}
+                      {t.laterCount > 0 && <span className="later-count">Later ×{t.laterCount}</span>}
+                      {t.tags.filter((g) => g !== 'scanned').map((g) => (
+                        <span key={g} className="tag">
+                          #{g}
+                        </span>
+                      ))}
+                    </span>
+                  </button>
+                  {!t.done && (
+                    <button type="button" className="later-btn small" onClick={() => setLater({ id: t.id })}>
+                      Later
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+        {tasks.length > 0 && visible.length === 0 && <p className="muted pad">Nothing here. Enjoy it.</p>}
+      </main>
+
+      {current && (
+        <TaskPanel
+          task={current}
+          lang={lang}
+          onUpdate={(p) => update(current.id, p)}
+          onLater={(start) => setLater({ id: current.id, start })}
+          onToggle={() => toggle(current)}
+          onDelete={() => {
+            remove(current.id)
+            setSelected(null)
+          }}
+          onClose={() => setSelected(null)}
+        />
+      )}
+
+      {laterTask && later && (
+        <LaterModal
+          task={laterTask}
+          lang={lang}
+          start={later.start}
+          onClose={() => setLater(null)}
+          onUpdate={(p) => update(laterTask.id, p)}
+          onDone={() => {
+            update(laterTask.id, { done: true })
+            setLater(null)
+            flash(CHEERS[0])
+          }}
+        />
+      )}
+      {scan && (
+        <ScanDialog
+          lang={lang}
+          sample={scan.sample}
+          onClose={() => setScan(null)}
+          onAdd={(t) => {
+            add(t)
+            setScan(null)
+            setSelected(t.id)
+            flash(`Added: ${t.title}${t.due ? `, due ${friendlyDate(t.due)}` : ''}`)
+          }}
+        />
+      )}
+      {dub && <DubDialog lang={lang} onClose={() => setDub(false)} />}
+      {palette && <CommandPalette commands={commands} onClose={() => setPalette(false)} />}
+      {toast && (
+        <div className="toast" role="status">
+          {toast}
+        </div>
+      )}
+    </div>
+  )
+}

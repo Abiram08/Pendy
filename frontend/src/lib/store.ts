@@ -1,0 +1,88 @@
+import { useCallback, useEffect, useState } from 'react'
+
+export interface Urgency {
+  level: number
+  label: string
+  confidence?: number | null
+}
+
+export interface Source {
+  name: string
+  text: string
+  summary: string
+  issuer: string
+  requiredDetails: { label: string; why: string }[]
+  documents: string[]
+  keyDates: { label: string; date: string }[]
+  amounts: string[]
+}
+
+export interface Question {
+  id: string
+  question: string
+  hint: string
+}
+
+export interface Task {
+  id: string
+  title: string
+  due?: string
+  tags: string[]
+  done: boolean
+  createdAt: number
+  laterCount: number
+  urgency?: Urgency
+  source?: Source
+  firstStep?: string
+  steps?: { step: string; why: string; next_steps: string[] }
+  questions?: Question[]
+  answers?: Record<string, string>
+  draft?: { subject: string; body: string }
+  check?: { ok: boolean; summary: string; issues: { what: string; in_draft: string; expected: string }[] }
+  plan?: { plan: string; first_action: string; when: string }
+}
+
+const KEY = 'pendy.tasks.v1'
+
+function load(): Task[] {
+  try {
+    return JSON.parse(localStorage.getItem(KEY) ?? '[]') as Task[]
+  } catch {
+    return []
+  }
+}
+
+export function newTask(partial: Partial<Task> & { title: string }): Task {
+  return {
+    id: crypto.randomUUID(),
+    tags: [],
+    done: false,
+    createdAt: Date.now(),
+    laterCount: 0,
+    ...partial,
+  }
+}
+
+export function useTasks() {
+  const [tasks, setTasks] = useState<Task[]>(load)
+
+  useEffect(() => {
+    localStorage.setItem(KEY, JSON.stringify(tasks))
+  }, [tasks])
+
+  const add = useCallback((t: Task) => setTasks((all) => [t, ...all]), [])
+  const update = useCallback(
+    (id: string, patch: Partial<Task> | ((t: Task) => Partial<Task>)) =>
+      setTasks((all) => all.map((t) => (t.id === id ? { ...t, ...(typeof patch === 'function' ? patch(t) : patch) } : t))),
+    [],
+  )
+  const remove = useCallback((id: string) => setTasks((all) => all.filter((t) => t.id !== id)), [])
+
+  return { tasks, add, update, remove }
+}
+
+export function usePref<T extends string>(key: string, initial: T) {
+  const [value, setValue] = useState<T>(() => (localStorage.getItem(`pendy.${key}`) as T) ?? initial)
+  useEffect(() => localStorage.setItem(`pendy.${key}`, value), [key, value])
+  return [value, setValue] as const
+}
