@@ -100,6 +100,25 @@ async def chat(
     return _parse_json(content) if schema else content.strip()
 
 
+async def chat_tools(messages: list[dict], tools: list[dict], *, max_tokens: int = 4000) -> dict:
+    """One agent turn with tool calling. Returns the assistant message (content and/or tool_calls)."""
+    r = await _request(
+        "POST",
+        "/v2/chat/completions",
+        json={
+            "model": config.CHAT_MODEL,
+            "messages": messages,
+            "tools": tools,
+            "tool_choice": "auto",
+            "parallel_tool_calls": False,
+            "reasoning_effort": "low",
+            "max_tokens": max_tokens,
+            "temperature": 0.3,
+        },
+    )
+    return r.json()["choices"][0]["message"]
+
+
 # ---------- Decisions API (Sarvam Prism) ----------
 
 async def decide(state, questions: dict) -> dict:

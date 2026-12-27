@@ -1,14 +1,14 @@
-import base64
 import hashlib
+import json
 from datetime import date
 
 from fastapi import Depends, FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import brain, config, sarvam
+from . import agent, brain, config, sarvam
 from .guard import Cache, cached, limit
 
 app = FastAPI(title="Pendy")
@@ -73,6 +73,17 @@ class RemindIn(TaskIn):
     reward: str = Field(default="", max_length=120)
 
 
+class AgentIn(Base):
+    goal: str = Field(max_length=1000)
+    context: str = Field(default="", max_length=15000)
+    due: str = ""
+    messages: list[dict] = Field(default_factory=list, max_length=80)
+    pending_id: str = ""
+    answers: dict[str, str] = {}
+    facts: dict[str, str] = {}
+    docs_checked: int = 0
+
+
 class TranslateIn(BaseModel):
     text: str = Field(max_length=6000)
     target: str
@@ -125,6 +136,43 @@ async def urgency(body: TaskIn):
     )
 
 
+# ---------- Agent ----------
+
+def _line(event: dict) -> str:
+    return json.dumps(event, ensure_ascii=False) + "\n"
+
+
+@app.post("/api/agent", dependencies=[Depends(limit("agent"))])
+async def agent_run(body: AgentIn):
+    """Runs Pendy's agent until it finishes or needs the person. Streams NDJSON events."""
+    lang = _lang(body.lang)
+    system = {"role": "system", "content": agent.system_prompt(lang, body.today)}
+    if body.messages:
+        # The system prompt is always the server's own; the rest is this person's run.
+        history = [m for m in body.messages if m.get("role") in {"user", "assistant", "tool"}]
+        messages = [system, *history]
+        if body.pending_id:
+            reply = {k: v for k, v in body.answers.items() if v.strip()} or {"note": "The person skipped these questions."}
+            messages.append({"role": "tool", "tool_call_id": body.pending_id, "content": json.dumps(reply, ensure_ascii=False)})
+    else:
+        messages = agent.start_messages(body.goal, body.context, body.due, lang, body.today)
+    facts = {**body.facts, **body.answers}
+
+    async def stream():
+        try:
+            async for event in agent.run(messages, lang, body.context, facts, body.docs_checked):
+                yield _line(event)
+        except sarvam.SarvamError as exc:
+            message = "Pendy's Sarvam credits ran out." if exc.status == 402 else f"Sarvam: {exc.message}"
+            yield _line({"type": "error", "message": message})
+        except HTTPException as exc:
+            yield _line({"type": "error", "message": str(exc.detail)})
+        except Exception:  # noqa: BLE001 - surface any failure to the UI instead of a broken stream
+            yield _line({"type": "error", "message": "Pendy hit a problem. Please try again."})
+
+    return StreamingResponse(stream(), media_type="application/x-ndjson")
+
+
 # ---------- Later ----------
 
 @app.post("/api/later/reason", dependencies=[Depends(limit("ai"))])
@@ -135,19 +183,6 @@ async def later_reason(body: TextIn):
 @app.post("/api/later/step", dependencies=[Depends(limit("ai"))])
 async def later_step(body: StepIn):
     return await brain.tiny_step(body.title, body.context, _lang(body.lang), body.dread)
-
-
-@app.post("/api/later/questions", dependencies=[Depends(limit("ai"))])
-async def later_questions(body: TaskIn):
-    lang = _lang(body.lang)
-    return await cached(
-        Cache.key("q", body.title, body.context, lang), lambda: brain.missing_details(body.title, body.context, lang)
-    )
-
-
-@app.post("/api/later/draft", dependencies=[Depends(limit("ai"))])
-async def later_draft(body: DraftIn):
-    return await brain.write_draft(body.title, body.context, body.answers, _lang(body.lang))
 
 
 @app.post("/api/later/check", dependencies=[Depends(limit("ai"))])

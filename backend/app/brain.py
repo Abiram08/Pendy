@@ -188,53 +188,7 @@ async def tiny_step(title: str, context: str, lang: str, dread: int) -> dict:
     )
 
 
-# ---------- Later: don't know how ----------
-
-async def missing_details(title: str, source: str, lang: str) -> dict:
-    q = _obj({"id": STR, "question": STR, "hint": STR})
-    schema = _obj({"questions": {"type": "array", "items": q}})
-    return await sarvam.chat(
-        [
-            {"role": "system", "content": STYLE},
-            {
-                "role": "user",
-                "content": (
-                    f"Task: {title}\nSource document:\n{source[:8000] or 'none'}\n\n"
-                    "To write this for the person, which personal details are missing? Ask at most 5 short questions, "
-                    "most important first. Skip anything already in the document. "
-                    f"id: snake_case English key. question: in {config.lang_name(lang)}. hint: an example answer format in {config.lang_name(lang)}."
-                ),
-            },
-        ],
-        schema=schema,
-        reasoning="none",
-        max_tokens=1000,
-    )
-
-
-async def write_draft(title: str, source: str, answers: dict, lang: str) -> dict:
-    schema = _obj({"subject": STR, "body": STR})
-    facts = "\n".join(f"- {k}: {v}" for k, v in answers.items() if v)
-    return await sarvam.chat(
-        [
-            {"role": "system", "content": STYLE},
-            {
-                "role": "user",
-                "content": (
-                    f"Task: {title}\nSource document:\n{source[:8000] or 'none'}\n\n"
-                    f"Details from the person (may be in an Indian language; keep names and numbers exact, "
-                    f"write names in English letters):\n{facts or 'none'}\n\n"
-                    f"Write the first draft they need (letter, application, email or reply) in {config.lang_name(lang)}. "
-                    "Use a polite, formal tone suitable for the recipient. Include the date, reference numbers and amounts "
-                    "exactly as in the source. Where a needed detail is missing, write a clear placeholder like [your address]. "
-                    "body: the full draft with line breaks. subject: a short subject line."
-                ),
-            },
-        ],
-        schema=schema,
-        max_tokens=4000,
-    )
-
+# ---------- Second check ----------
 
 async def check_draft(draft: str, source: str, answers: dict) -> dict:
     """Second model (Token Factory) cross-checks dates, amounts, names and numbers."""

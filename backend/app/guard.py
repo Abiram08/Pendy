@@ -13,6 +13,7 @@ from . import config
 # bucket -> (requests, window seconds), per visitor IP
 LIMITS = {
     "ai": (60, 3600),
+    "agent": (25, 3600),
     "voice": (60, 3600),
     "scan": (6, 3600),
     "dub": (2, 86400),
