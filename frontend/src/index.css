@@ -229,3 +229,4 @@ textarea { width: 100%; resize: vertical; line-height: 1.55; }
   .reasons { grid-template-columns: 1fr; }
   .later-btn.small { opacity: 1; }
 }
+.local { font-size: 1.05rem; }

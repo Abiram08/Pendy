@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: pendy
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: SARVAM_API_KEY
+        sync: false
+      - key: DAILY_CALL_CAP
+        value: "1500"
+      - key: DUBBING_ENABLED
+        value: "1"

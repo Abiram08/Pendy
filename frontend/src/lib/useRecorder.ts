@@ -34,7 +34,7 @@ export function useRecorder(maxMs = 28000) {
       window.setInterval(() => {
         const elapsed = Date.now() - started
         setSeconds(Math.floor(elapsed / 1000))
-        if (elapsed >= maxMs) rec.state === 'recording' && rec.stop()
+        if (elapsed >= maxMs && rec.state === 'recording') rec.stop()
       }, 250),
     )
     return done

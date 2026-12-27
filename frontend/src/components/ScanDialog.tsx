@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { postForm, todayISO } from '../lib/api'
+import { postForm, postJSON, todayISO } from '../lib/api'
 import { friendlyDate } from '../lib/dates'
 import type { Source, Task, Urgency } from '../lib/store'
 import { newTask } from '../lib/store'
@@ -38,6 +38,7 @@ export function ScanDialog({
   const [notice, setNotice] = useState<Notice | null>(null)
   const [title, setTitle] = useState('')
   const [due, setDue] = useState('')
+  const [local, setLocal] = useState('')
 
   async function scan(file: File) {
     setBusy(true)
@@ -48,6 +49,10 @@ export function ScanDialog({
       setNotice(n)
       setTitle(n.title)
       setDue(n.due)
+      if (lang !== 'en-IN')
+        postJSON<{ text: string }>('/api/translate', { text: n.summary, target: lang, source: 'en-IN' })
+          .then((r) => setLocal(r.text))
+          .catch(() => undefined)
     } catch (e) {
       setErr(errorText(e))
     } finally {
@@ -133,7 +138,8 @@ export function ScanDialog({
             <span className={`urgency u${notice.urgency.level}`}>{notice.urgency.label}</span>
             {due && <span className="muted">{friendlyDate(due)}</span>}
           </div>
-          <p>{notice.summary}</p>
+          {local && <p className="local">{local}</p>}
+          <p className={local ? 'muted small' : ''}>{notice.summary}</p>
           {notice.required_details.length > 0 && (
             <>
               <p className="eyebrow">You'll need</p>

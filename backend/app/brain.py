@@ -72,7 +72,7 @@ async def read_notice(markdown: str, today: str, lang: str) -> dict:
                     "title: one short English task title starting with a verb, e.g. 'Apply for the merit scholarship'.\n"
                     "due: the final deadline as YYYY-MM-DD, or empty if none.\n"
                     "issuer: who sent it.\n"
-                    f"summary: 2-3 plain sentences in {config.lang_name(lang)} explaining what it is and what to do.\n"
+                    "summary: 2-3 plain English sentences explaining what it is and what to do.\n"
                     "required_details: personal details the person must provide to respond (label in English, why in a few words).\n"
                     "documents_to_attach: documents they must attach.\n"
                     "key_dates: every date in the document, YYYY-MM-DD.\n"
