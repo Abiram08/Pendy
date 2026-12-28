@@ -1,4 +1,4 @@
-import { BriefcaseIcon, CalendarIcon, ClockIcon, FileTextIcon, LockIcon, MicIcon, PlayIcon, SparklesIcon, UnlockIcon, UserIcon } from 'lucide-react'
+import { BriefcaseIcon, CalendarIcon, ClockIcon, FileTextIcon, LockIcon, MicIcon, PlayIcon, SendIcon, SparklesIcon, UnlockIcon, UserIcon } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Suggestion } from '@/components/ai-elements/suggestion'
 import { Badge } from '@/components/ui/badge'
@@ -8,6 +8,9 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { cn } from '@/lib/utils'
 import { AgentRun } from './components/AgentRun'
+import { ApplicationsCard } from './components/ApplicationsCard'
+import { SendSprint } from './components/SendSprint'
+import { company, outgoing, readyToSend } from './lib/apply'
 import { CommandPalette, type Command } from './components/CommandPalette'
 import { DubDialog } from './components/DubDialog'
 import { LaterModal, type Reason } from './components/LaterModal'
@@ -21,7 +24,7 @@ import { MicButton, Spinner, errorText } from './components/ui'
 import { Celebrate, LevelBar, WinsView } from './components/Wins'
 import { Mascot, moodLine, type Mood } from './components/Mascot'
 import { ALL_BADGES, earnedBadges, markSeen, seenBadges } from './lib/badges'
-import { getJSON, playBase64, postJSON } from './lib/api'
+import { getJSON, playBase64, postJSON, todayISO } from './lib/api'
 import { daysUntil, friendlyDate, friendlyDateTime, parseLine, spokenDate } from './lib/dates'
 import { LANGS } from './lib/langs'
 import { newTask, usePref, useTasks, type Task, type Urgency } from './lib/store'
@@ -87,6 +90,7 @@ export default function App() {
   const [text, setText] = useState('')
   const [selected, setSelected] = useState<string | null>(null)
   const [agentFor, setAgentFor] = useState<string | null>(null)
+  const [sprintFor, setSprintFor] = useState<string | null>(null)
   const [conceptFor, setConceptFor] = useState<string | null>(null)
   const [mock, setMock] = useState(false)
   const [later, setLater] = useState<{ id: string; start?: Reason } | null>(null)
@@ -118,13 +122,15 @@ export default function App() {
       update(t.id, { reminded: t.remindAt })
       const late = Date.now() - new Date(t.remindAt!).getTime() > 6 * 3600000
       if (late) return
+      // A booked send slot opens the send sprint straight away: no hunting for the task.
+      if (readyToSend(t)) setSprintFor((cur) => cur ?? t.id)
       const hint = t.reward ? `Finish it and you get ${t.reward}` : 'Just start with one small step.'
       if ('Notification' in window && Notification.permission === 'granted') new Notification(`⏰ ${t.title}`, { body: hint })
       flash(`⏰ Time for: ${t.title}`)
       try {
         const r = await postJSON<{ text: string; audio: string }>('/api/remind', {
           title: t.title,
-          step: t.plan?.first_action ?? t.steps?.step ?? t.firstStep ?? '',
+          step: readyToSend(t) ? 'It is all ready. Open Pendy and press Send it, five minutes.' : (t.plan?.first_action ?? t.steps?.step ?? t.firstStep ?? ''),
           reward: t.reward ?? '',
           lang,
         })
@@ -179,6 +185,9 @@ export default function App() {
   }, [earned, flash])
 
   const overdue = tasks.find((t) => !t.done && (daysUntil(t.due) ?? 0) < 0)
+  const readyApp = tasks
+    .filter((t) => readyToSend(t))
+    .sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999'))[0]
   const today = new Date().toDateString()
   const wonToday = wins.log.some((e) => new Date(e.at).toDateString() === today)
   const mood: Mood = celebrate || wins.log.some((e) => e.kind === 'done' && new Date(e.at).toDateString() === today)
@@ -202,6 +211,7 @@ export default function App() {
   const current = tasks.find((t) => t.id === selected) ?? null
   const laterTask = tasks.find((t) => t.id === later?.id) ?? null
   const agentTask = tasks.find((t) => t.id === agentFor) ?? null
+  const sprintTask = tasks.find((t) => t.id === sprintFor) ?? null
   const conceptTask = tasks.find((t) => t.id === conceptFor) ?? null
 
   function score(t: Task) {
@@ -219,6 +229,31 @@ export default function App() {
     const entry = wins.award('done', t)
     if (entry) setCelebrate({ entry, reward: t.reward })
     else flash(CHEERS[Math.floor(Math.random() * CHEERS.length)])
+  }
+
+  /** The application went out: celebrate, and plan the follow-up a week later so nobody has to remember it. */
+  function sent(t: Task) {
+    const msg = outgoing(t)
+    const at = new Date()
+    at.setDate(at.getDate() + 7)
+    const due = todayISO(at)
+    const who = company(t)
+    const role = t.job?.role ? `${t.job.role} ` : ''
+    update(t.id, { sentAt: Date.now() })
+    add(
+      newTask({
+        title: `Follow up: ${who}`,
+        due,
+        remindAt: `${due}T10:00`,
+        tags: ['follow-up'],
+        followUpOf: t.id,
+        source: t.source,
+        agentGoal: `Write a short, polite follow-up email (under 90 words) about my ${role}application at ${who}, sent on ${todayISO()}${msg?.to ? ` to ${msg.to}` : ''}. Ask if they need anything else from me. Prepare it as an email${msg?.to ? ` to ${msg.to}` : ''}.`,
+      }),
+    )
+    activity.log(`You sent the ${who} application. I'll remind you to follow up on ${friendlyDate(due)}.`)
+    setSprintFor(null)
+    finish(t)
   }
 
   function addFromLine(raw: string, doIt = false) {
@@ -294,11 +329,11 @@ export default function App() {
         return
       }
       if (e.key === 'Escape') {
-        if (palette || later || scan || dub || celebrate || agentFor || editProfile || conceptFor || mock) return
+        if (palette || later || scan || dub || celebrate || agentFor || sprintFor || editProfile || conceptFor || mock) return
         setSelected(null)
         return
       }
-      if (typing || palette || later || scan || dub || celebrate || agentFor || editProfile || conceptFor || mock || e.ctrlKey || e.metaKey || e.altKey) return
+      if (typing || palette || later || scan || dub || celebrate || agentFor || sprintFor || editProfile || conceptFor || mock || e.ctrlKey || e.metaKey || e.altKey) return
       const k = e.key.toLowerCase()
       const idx = visible.findIndex((t) => t.id === selected)
       if (e.key === '/') {
@@ -325,15 +360,20 @@ export default function App() {
     <div className={`app ${current ? 'with-panel' : ''}`}>
       <nav className="side">
         <div className="flex items-center gap-2 text-xl font-extrabold tracking-tight">
-          <span className="text-2xl text-brand" aria-hidden>
-            ◔
-          </span>
+          <Mascot still size={30} title="Pendy logo" />
           Pendy
         </div>
         <p className="-mt-2 mb-1 text-sm text-muted-foreground">Your placement-prep agent. It does the setup; you just start.</p>
         <div className="buddy">
-          <Mascot mood={mood} />
-          <p className="bubble">{moodLine(mood, overdue?.title)}</p>
+          <Mascot mood={mood} size={64} />
+          {readyApp && !celebrate ? (
+            <button type="button" className="bubble text-left hover:border-brand" onClick={() => setSprintFor(readyApp.id)}>
+              Your <b>{company(readyApp)}</b> application is ready. Five minutes to send it?{' '}
+              <span className="font-semibold text-brand">Let's go →</span>
+            </button>
+          ) : (
+            <p className="bubble">{moodLine(mood, overdue?.title)}</p>
+          )}
         </div>
         <button type="button" className="levelbar-btn" onClick={() => setView('wins')} aria-label="Your wins">
           <LevelBar wins={wins} />
@@ -418,6 +458,9 @@ export default function App() {
             </CardContent>
           </Card>
         )}
+        {(view === 'focus' || view === 'today') && (
+          <ApplicationsCard tasks={tasks} onAgent={(t) => setAgentFor(t.id)} onSend={(t) => setSprintFor(t.id)} />
+        )}
         {profile && (view === 'focus' || view === 'today') && (
           <TodayCard
             profile={profile}
@@ -427,6 +470,7 @@ export default function App() {
             onOpen={(t) => setSelected(t.id)}
             onToggle={toggle}
             onAgent={(t) => setAgentFor(t.id)}
+            onSend={(t) => setSprintFor(t.id)}
             onConcept={(t) => setConceptFor(t.id)}
           />
         )}
@@ -574,9 +618,15 @@ export default function App() {
                         t.id === selected && 'opacity-100',
                       )}
                     >
-                      <Button size="sm" onClick={() => setAgentFor(t.id)} title="Let Pendy do it (D)">
-                        <SparklesIcon /> {t.agent ? 'Open' : 'Do it'}
-                      </Button>
+                      {readyToSend(t) ? (
+                        <Button size="sm" onClick={() => setSprintFor(t.id)}>
+                          <SendIcon /> Send it
+                        </Button>
+                      ) : (
+                        <Button size="sm" onClick={() => setAgentFor(t.id)} title="Let Pendy do it (D)">
+                          <SparklesIcon /> {t.agent ? 'Open' : 'Do it'}
+                        </Button>
+                      )}
                       <Button size="sm" variant="secondary" className="bg-accent text-accent-foreground hover:bg-accent/70" onClick={() => setLater({ id: t.id })}>
                         Later
                       </Button>
@@ -689,13 +739,21 @@ export default function App() {
           lang={lang}
           profile={profileText(profile)}
           onUpdate={(p) => update(agentTask.id, p)}
-          onAddTasks={addMany}
+          onAddTasks={(items) => addMany(items.map((i) => ({ ...i, parentId: agentTask.id })))}
+          onClearAdded={() => tasks.filter((t) => t.parentId === agentTask.id && !t.done).forEach((t) => remove(t.id))}
+          onSend={() => {
+            setAgentFor(null)
+            setSprintFor(agentTask.id)
+          }}
           onRemember={(facts) => {
             if (!profile) return
             setProfile({ ...profile, memory: { ...(profile.memory ?? {}), ...facts } })
             activity.log(`Remembered ${Object.keys(facts).length} detail${Object.keys(facts).length > 1 ? 's' : ''} you gave, so I won't ask again.`)
           }}
-          onFinished={() => activity.log(`Prepared "${agentTask.title}". It's ready for you to review and send.`)}
+          onFinished={() => {
+            update(agentTask.id, { readyAt: Date.now() })
+            activity.log(`Prepared "${agentTask.title}". It's ready for you to review and send.`)
+          }}
           onStart={() => {
             const e = wins.award('start', agentTask)
             if (e) flash(`+${e.points} ✨ Pendy started. That counts.`)
@@ -705,6 +763,21 @@ export default function App() {
             finish(agentTask)
           }}
           onClose={() => setAgentFor(null)}
+        />
+      )}
+      {sprintTask && (
+        <SendSprint
+          key={sprintTask.id}
+          task={sprintTask}
+          onUpdate={(p) => update(sprintTask.id, p)}
+          onSent={() => sent(sprintTask)}
+          onLater={(when) => {
+            askToNotify()
+            update(sprintTask.id, (t) => ({ remindAt: when, reminded: undefined, laterCount: t.laterCount + 1 }))
+            setSprintFor(null)
+            flash(`Okay. Pendy will remind you ${friendlyDateTime(when)}. Five minutes then.`)
+          }}
+          onClose={() => setSprintFor(null)}
         />
       )}
       {celebrate && <Celebrate entry={celebrate.entry} reward={celebrate.reward} wins={wins} onClose={() => setCelebrate(null)} />}

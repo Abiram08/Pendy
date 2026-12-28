@@ -69,6 +69,14 @@ export interface Task {
   /** Coding problem link the student opens and marks done. */
   link?: string
   concept?: { title: string; topic: string }
+  /** When Pendy finished preparing it, so a ready-but-unsent application can be noticed. */
+  readyAt?: number
+  /** When the person said they sent it. */
+  sentAt?: number
+  /** The task whose agent run added this one, so a redo can clear them. */
+  parentId?: string
+  /** The application this follow-up belongs to. */
+  followUpOf?: string
 }
 
 const KEY = 'pendy.tasks.v1'

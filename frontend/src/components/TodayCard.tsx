@@ -3,6 +3,7 @@ import { postJSON, todayISO } from '../lib/api'
 import { pickProblem, problemLink } from '../lib/problems'
 import type { Profile } from '../lib/profile'
 import { newTask, type Task } from '../lib/store'
+import { readyToSend } from '../lib/apply'
 import { ErrorNote, Spinner, errorText } from './ui'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -32,11 +33,12 @@ interface Props {
   onOpen: (t: Task) => void
   onToggle: (t: Task) => void
   onAgent: (t: Task) => void
+  onSend: (t: Task) => void
   onConcept: (t: Task) => void
 }
 
 /** Pendy picks three tasks for today: one application, one coding problem, one small concept. */
-export function TodayCard({ profile, tasks, lang, onAdd, onOpen, onToggle, onAgent, onConcept }: Props) {
+export function TodayCard({ profile, tasks, lang, onAdd, onOpen, onToggle, onAgent, onSend, onConcept }: Props) {
   const [plan, setPlan] = useState<TodayPlan | null>(loadPlan)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
@@ -173,7 +175,12 @@ export function TodayCard({ profile, tasks, lang, onAdd, onOpen, onToggle, onAge
                     </button>
                     {why && <small className="muted">{why}</small>}
                   </span>
-                  {!t.done && t.kind === 'application' && (
+                  {!t.done && t.kind === 'application' && readyToSend(t) && (
+                    <Button type="button" onClick={() => onSend(t)}>
+                      Send it · 5 min
+                    </Button>
+                  )}
+                  {!t.done && t.kind === 'application' && !readyToSend(t) && (
                     <Button type="button" onClick={() => onAgent(t)}>
                       {t.agent ? 'Open draft' : 'Draft it'}
                     </Button>

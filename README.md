@@ -26,9 +26,19 @@ Pendy is not a job tracker and not a LeetCode app. It removes the setup, so star
 - has a second model check the draft against the post *and* your resume, so it can't invent marks, projects or dates;
 - adds follow-ups (for example "practise Docker basics") and a spoken reminder before the deadline.
 
-**3. Today's 3.** Each day Pendy picks three things: one application (Sarvam Prism chooses the one with the nearest real deadline), one coding problem from your weak topics (a link you open and mark done), and one 5-minute concept it teaches in your language.
+**3. Send it now.** Most applications don't die at the start; they die "ready but not sent". When the draft is ready, one button opens a five-minute sprint:
+- **Fill the blanks**: anything Pendy left as a placeholder (like *[your GitHub link]*, because it never invents facts) must be filled before you can go on;
+- **Read it once**: the email as it will go out, with the second-check result, and a Sarvam voice that reads it back to you (hearing it catches what reading misses);
+- **Send it**: your own email opens with the address, subject and text filled in, plus a reminder to attach your resume;
+- **Did it go?** Yes, and Pendy celebrates and books a follow-up for a week later, which the agent can draft for you.
 
-**4. Later asks why.** Press Later on anything and Pendy pauses, asks why, and helps with that reason:
+"I'm stuck" is always one tap away: *it's not good enough* shows what was checked and lets you change one line, *what if they say no* gets two honest sentences, and *not right now* asks for an exact time and sets a spoken reminder. When that reminder fires, the sprint opens by itself. If an application sits ready for a day, Pendy books a send slot without being asked.
+
+**Your applications** on the home screen shows every job as three steps (prepared, sent, followed up) with the one button that moves it on.
+
+**4. Today's 3.** Each day Pendy picks three things: one application (Sarvam Prism chooses the one with the nearest real deadline), one coding problem from your weak topics (a link you open and mark done), and one 5-minute concept it teaches in your language.
+
+**5. Later asks why.** Press Later on anything and Pendy pauses, asks why, and helps with that reason:
 
 | You say | Pendy does |
 |---|---|
@@ -37,16 +47,17 @@ Pendy is not a job tracker and not a LeetCode app. It removes the setup, so star
 | I don't feel like it | Starts a **10-minute session** with a spoken pep line, then a **voice check-in**. |
 | Not today | Asks **exactly when and where**, and makes an if-then plan with a reminder and a calendar file. |
 
-**5. Voice mock.** Pendy asks one short interview question out loud in your language. You answer out loud; Prism scores it and Pendy tells you what went well, what to fix, and a stronger 30-second answer.
+**6. Voice mock.** Pendy asks one short interview question out loud in your language. You answer out loud; Prism scores it and Pendy tells you what went well, what to fix, and a stronger 30-second answer.
 
-**6. Progress.** Finishing, starting and practising earn sparks, levels, a streak and badges. The Wins page counts applications drafted, problems solved, concepts learned and mock answers.
+**7. Progress.** Finishing, starting and practising earn sparks, levels, a streak and badges. The Wins page counts applications drafted, problems solved, concepts learned and mock answers.
 
-**7. Memory.** When you answer one of the agent's questions (your college name, your availability), Pendy saves it so it never asks again. You can see, edit or delete everything it remembers in your profile.
+**8. Memory.** When you answer one of the agent's questions (your college name, your availability), Pendy saves it so it never asks again. You can see, edit or delete everything it remembers in your profile.
 
-**8. Routines.** While Pendy is open, it works on its own. If you come back later, it catches up first.
+**9. Routines.** While Pendy is open, it works on its own. If you come back later, it catches up first.
 - **Morning briefing**, read aloud: what's due and what to do first.
 - **Evening wrap-up**: unfinished practice moves to tomorrow, and you get a short recap.
 - **Deadline watch**: it sets a reminder when an application is two days from its deadline.
+- **Ready-but-unsent watch**: an application prepared more than a day ago and still not sent gets a five-minute send slot.
 
 Everything it did shows up under "Pendy did this for you".
 

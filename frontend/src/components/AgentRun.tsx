@@ -9,6 +9,7 @@ import {
   MailIcon,
   MessageCircleQuestionIcon,
   RotateCcwIcon,
+  SendIcon,
   ShieldAlertIcon,
   ShieldCheckIcon,
   type LucideIcon,
@@ -39,6 +40,10 @@ interface Props {
   profile: string
   onUpdate: (patch: Partial<Task>) => void
   onAddTasks: (items: Partial<Task>[]) => void
+  /** Remove the open tasks an earlier run of this agent added, before a redo. */
+  onClearAdded: () => void
+  /** Open the send sprint for this task. */
+  onSend: () => void
   onStart: () => void
   onRemember: (facts: Record<string, string>) => void
   onFinished: (summary: string) => void
@@ -60,7 +65,7 @@ const WORKING: Record<string, string> = {
   calculate: 'Calculating…',
 }
 
-export function AgentRun({ task, lang, profile, onUpdate, onAddTasks, onStart, onRemember, onFinished, onDone, onClose }: Props) {
+export function AgentRun({ task, lang, profile, onUpdate, onAddTasks, onClearAdded, onSend, onStart, onRemember, onFinished, onDone, onClose }: Props) {
   const [run, setRun] = useState<AgentState>(() => task.agent ?? newAgent(task.agentGoal ?? task.title))
   const [working, setWorking] = useState('')
   const [answers, setAnswers] = useState<Record<string, string>>({})
@@ -161,6 +166,7 @@ export function AgentRun({ task, lang, profile, onUpdate, onAddTasks, onStart, o
   }
 
   const busy = run.status === 'running'
+  const canSend = run.events.some((e) => e.type === 'message') || (task.kind === 'application' && !!task.draft)
   const lastAsk = run.status === 'asking' ? run.questions : undefined
   const status =
     run.status === 'done' ? 'Done' : run.status === 'asking' ? 'Waiting for you' : run.status === 'error' ? 'Stopped' : 'Working'
@@ -168,7 +174,7 @@ export function AgentRun({ task, lang, profile, onUpdate, onAddTasks, onStart, o
   return (
     <Modal onClose={onClose} wide label="Pendy agent">
       <div className="mb-3 flex items-center gap-3 pr-6">
-        <Mascot mood={run.status === 'done' ? 'happy' : run.status === 'error' ? 'worried' : 'idle'} size={48} />
+        <Mascot mood={run.status === 'done' ? 'happy' : run.status === 'error' ? 'worried' : busy ? 'thinking' : 'idle'} size={56} />
         <div className="min-w-0 flex-1">
           <Badge variant={run.status === 'asking' ? 'default' : 'secondary'} className="mb-1 rounded-full">
             {status}
@@ -260,6 +266,7 @@ export function AgentRun({ task, lang, profile, onUpdate, onAddTasks, onStart, o
             <Button
               variant="ghost"
               onClick={() => {
+                onClearAdded()
                 const fresh = newAgent(task.agentGoal ?? task.title)
                 runRef.current = fresh
                 setRun(fresh)
@@ -273,7 +280,12 @@ export function AgentRun({ task, lang, profile, onUpdate, onAddTasks, onStart, o
           <Button variant="outline" onClick={onClose}>
             Close
           </Button>
-          {run.status === 'done' && (
+          {run.status === 'done' && canSend && (
+            <Button size="lg" onClick={onSend}>
+              <SendIcon /> Send it now · 5 min
+            </Button>
+          )}
+          {run.status === 'done' && !canSend && (
             <Button onClick={onDone}>
               <CheckCircle2Icon /> I've done the last step
             </Button>

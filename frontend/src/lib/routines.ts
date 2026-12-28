@@ -3,6 +3,7 @@ import { playBase64, postJSON, todayISO } from './api'
 import { daysUntil } from './dates'
 import { DEFAULT_ROUTINES, type Profile } from './profile'
 import type { Task } from './store'
+import { company, readyToSend } from './apply'
 import type { WinEntry } from './wins'
 
 const RAN = 'pendy.routines.ran'
@@ -63,6 +64,16 @@ export function useRoutines(deps: Deps) {
           update(t.id, { remindAt: when })
           note(`Deadline watch: "${t.title}" is due ${d === 0 ? 'today' : d === 1 ? 'tomorrow' : 'in 2 days'}, so I set a reminder.`)
         }
+      }
+
+      // Ready but not sent: the classic stall. After a day, Pendy books a five-minute send slot.
+      for (const t of open) {
+        if (!readyToSend(t) || !t.readyAt || Date.now() - t.readyAt < 20 * 3600000) continue
+        if (t.remindAt && t.remindAt > `${today}T${nowHHMM()}`) continue
+        if (t.remindAt && t.remindAt.slice(0, 10) === today) continue
+        const when = nowHHMM() < '18:30' ? `${today}T19:00` : `${addDaysISO(today, 1)}T09:00`
+        update(t.id, { remindAt: when })
+        note(`Your ${company(t)} application has been ready since ${t.readyAt > Date.now() - 48 * 3600000 ? 'yesterday' : 'a while'}. I booked a five-minute send slot at ${when.slice(11)}${when.startsWith(today) ? ' today' : ' tomorrow'}.`)
       }
 
       const soon = open
