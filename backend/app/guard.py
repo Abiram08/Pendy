@@ -1,56 +1,58 @@
-"""Protects the shared credit pool: per-visitor rate limits, a daily cap and a small result cache."""
+"""Protects the shared credit pool: per-visitor limits, a daily cap and a small result cache."""
 
 import hashlib
 import json
+import os
 import time
-from collections import OrderedDict, defaultdict, deque
-from datetime import date
+from collections import OrderedDict
 
 from fastapi import HTTPException, Request
 
 from . import config
+from .store import count
 
-# bucket -> (requests, window seconds), per visitor IP
+HOUR, DAY = 3600, 86400
+
+# bucket -> [(requests, window seconds)], per visitor. Every window must have room.
 LIMITS = {
-    "ai": (60, 3600),
-    "agent": (25, 3600),
-    "voice": (60, 3600),
-    "scan": (6, 3600),
-    "dub": (2, 86400),
+    "ai": [(40, HOUR), (150, DAY)],
+    "agent": [(12, HOUR), (30, DAY)],
+    "voice": [(30, HOUR), (100, DAY)],
+    "scan": [(6, HOUR), (15, DAY)],
+    "remember": [(120, HOUR)],
+    "email": [(3, HOUR), (5, DAY)],
 }
 
-_hits: dict[tuple[str, str], deque] = defaultdict(deque)
-_day = {"date": date.today(), "calls": 0}
+
+def _visitor(request: Request) -> str:
+    # Render sits behind Cloudflare, which sets this header itself. X-Forwarded-For can be forged by the caller.
+    ip = request.headers.get("cf-connecting-ip") if os.getenv("RENDER") else None
+    ip = ip or (request.client.host if request.client else "unknown")
+    return hashlib.sha256(ip.encode()).hexdigest()[:20]
 
 
-def _ip(request: Request) -> str:
-    forwarded = request.headers.get("x-forwarded-for")
-    if forwarded:
-        return forwarded.split(",")[0].strip()
-    return request.client.host if request.client else "unknown"
+def _wait(seconds: float) -> str:
+    minutes = max(1, round(seconds / 60))
+    return f"{minutes} minute{'s' if minutes > 1 else ''}" if minutes < 60 else f"{round(minutes / 60)} hours"
 
 
 def limit(bucket: str):
-    def dependency(request: Request):
-        count, window = LIMITS[bucket]
-        q = _hits[(bucket, _ip(request))]
-        now = time.time()
-        while q and q[0] < now - window:
-            q.popleft()
-        if len(q) >= count:
-            raise HTTPException(429, "You're going fast. Take a short break and try again in a bit.")
-        q.append(now)
+    async def dependency(request: Request):
+        who, now = _visitor(request), time.time()
+        for allowed, window in LIMITS[bucket]:
+            if await count(f"rl:{bucket}:{window}:{int(now // window)}:{who}", window) > allowed:
+                left = window - now % window
+                raise HTTPException(
+                    429, f"Pendy shares a small AI budget, and you've hit your share for now. Try again in {_wait(left)}.",
+                    headers={"Retry-After": str(int(left))},
+                )
 
     return dependency
 
 
-def count_call():
-    today = date.today()
-    if _day["date"] != today:
-        _day.update(date=today, calls=0)
-    if _day["calls"] >= config.DAILY_CALL_CAP:
+async def count_call():
+    if await count(f"calls:{int((time.time() + config.IST_OFFSET) // DAY)}", DAY) > config.DAILY_CALL_CAP:
         raise HTTPException(503, "Pendy has used today's shared AI budget. Please come back tomorrow.")
-    _day["calls"] += 1
 
 
 class Cache:

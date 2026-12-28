@@ -47,7 +47,7 @@ def _error_text(r: httpx.Response) -> str:
 async def _request(method: str, url: str, **kwargs) -> httpx.Response:
     if not config.SARVAM_API_KEY:
         raise SarvamError(503, "The server has no SARVAM_API_KEY yet.")
-    count_call()
+    await count_call()
     headers = {"api-subscription-key": config.SARVAM_API_KEY}
     for attempt in range(3):
         r = await client().request(method, url, headers=headers, **kwargs)
@@ -97,6 +97,8 @@ async def chat(
         }
     # Structured answers occasionally come back cut off; one retry fixes that without bothering the person.
     for attempt in range(2 if schema else 1):
+        # The retry is a little freer: at the same low temperature the model tends to repeat the same bad answer.
+        body["temperature"] = temperature + 0.3 * attempt
         r = await _request("POST", "/v2/chat/completions", json=body)
         choice = r.json()["choices"][0]
         content = choice["message"].get("content") or ""
@@ -114,8 +116,8 @@ async def chat(
                 raise SarvamError(502, "The model's answer came back incomplete. Please try again.") from None
 
 
-async def chat_tools(messages: list[dict], tools: list[dict], *, max_tokens: int = 4000) -> dict:
-    """One agent turn with tool calling. Returns the assistant message (content and/or tool_calls)."""
+async def chat_tools(messages: list[dict], tools: list[dict], *, max_tokens: int = 8000) -> dict:
+    """One agent turn with tool calling. Returns the assistant message (content and/or tool_calls) and its finish_reason."""
     r = await _request(
         "POST",
         "/v2/chat/completions",
@@ -130,7 +132,8 @@ async def chat_tools(messages: list[dict], tools: list[dict], *, max_tokens: int
             "temperature": 0.3,
         },
     )
-    return r.json()["choices"][0]["message"]
+    choice = r.json()["choices"][0]
+    return {**choice["message"], "finish_reason": choice.get("finish_reason")}
 
 
 # ---------- Decisions API (Sarvam Prism) ----------
@@ -146,11 +149,16 @@ async def decide(state, questions: dict) -> dict:
 
 # ---------- Speech ----------
 
+def _plain(mime: str) -> str:
+    """Browsers send "audio/webm;codecs=opus"; Sarvam accepts only the bare type."""
+    return mime.split(";")[0].strip()
+
+
 async def speech_to_text(audio: bytes, filename: str, mime: str, lang: str) -> dict:
     r = await _request(
         "POST",
         "/speech-to-text",
-        files={"file": (filename, audio, mime)},
+        files={"file": (filename, audio, _plain(mime))},
         data={"model": config.STT_MODEL, "mode": "transcribe", "language_code": lang or "unknown"},
     )
     body = r.json()
@@ -161,7 +169,7 @@ async def dictate(audio: bytes, filename: str, mime: str, lang: str) -> dict:
     r = await _request(
         "POST",
         "/v2/dictate",
-        files={"file": (filename, audio, mime)},
+        files={"file": (filename, audio, _plain(mime))},
         data={
             "language_code": config.odia_alt(lang) if lang else "auto",
             "mode": "transcribe",
@@ -265,52 +273,3 @@ async def parse_document(data: bytes, filename: str, mime: str) -> str:
         return "\n\n".join(pages).strip()
     except zipfile.BadZipFile:
         return z.text.strip()
-
-
-# ---------- Content Studio: dubbing ----------
-
-async def dub_start(video: bytes, mime: str, target: str) -> str:
-    r = await _request(
-        "POST",
-        "/dubbing/jobs",
-        json={
-            "src_lang": "auto",
-            "target_langs": [config.odia_alt(target)],
-            "export_options": ["video"],
-            "voice_cloning": True,
-            "num_speakers": 1,
-            "register": "modern-colloquial",
-            "job_name": "pendy-tutorial",
-        },
-    )
-    data = r.json()["data"]
-    async with httpx.AsyncClient(timeout=300) as plain:
-        up = await plain.put(
-            data["upload_url"],
-            content=video,
-            headers={"Content-Type": mime, "x-ms-blob-type": "BlockBlob"},
-        )
-        if up.status_code >= 400:
-            raise SarvamError(up.status_code, "Upload to the dubbing service failed.")
-    await _request("POST", f"/dubbing/jobs/{data['job_id']}/start")
-    return data["job_id"]
-
-
-async def dub_status(job_id: str) -> dict:
-    live = (await _request("GET", f"/dubbing/jobs/{job_id}/live-status")).json()
-    live = live.get("data", live)
-    result = {
-        "status": live.get("status"),
-        "step": live.get("current_step_label") or live.get("current_step"),
-        "progress": live.get("progress"),
-        "error": live.get("error_message"),
-        "download_url": None,
-    }
-    if result["status"] in {"completed", "partial_failure"}:
-        ex = (await _request("GET", f"/dubbing/jobs/{job_id}/export-status")).json()
-        ex = ex.get("data", ex)
-        for item in ex.get("exports", []):
-            if item.get("download_url"):
-                result["download_url"] = item["download_url"]
-                break
-    return result

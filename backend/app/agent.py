@@ -1,14 +1,16 @@
 """Pendy's agent: Sarvam 105B plans and acts with tools until the task is done or it needs the person.
 
-The browser holds the conversation. Each request runs the loop until the agent asks the person
-something (ask_user) or finishes, streaming one JSON event per line so the UI can show its work live.
+The browser holds the conversation between turns. Each turn runs on the server until the agent asks the
+person something (ask_user) or finishes, one JSON event at a time, so the page can show the work live.
 """
 
 import ast
 import json
 import operator
 import re
+import textwrap
 from collections.abc import AsyncIterator
+from datetime import date, timedelta
 
 from . import brain, config, sarvam
 
@@ -33,20 +35,25 @@ def _obj(props: dict) -> dict:
     return {"type": "object", "properties": props, "required": list(props)}
 
 
-PLAN_BY = ["ask_user", "write_document", "prepare_message", "add_subtasks", "set_reminder", "calculate", "translate", "you"]
+PLAN_BY = ["ask_user", "write_document", "prepare_message", "calculate", "add_subtasks", "prep_plan", "set_reminder", "translate", "you"]
+
+PREP_KINDS = ["coding", "concept", "mock", "task"]
+# Must match the topics of the practice problem list in frontend/src/lib/problems.ts.
+CODING_TOPICS = ["Arrays", "Strings", "Hashing", "Linked lists", "Trees", "Graphs", "Dynamic programming", "Recursion and backtracking", "SQL"]
+MAX_PREP_DAYS = 45
 
 TOOLS = [
     _fn(
         "make_plan",
         "Call first, once: the short plan you will follow, 2 to 6 steps in the person's language. "
         "by is the tool YOU will call for the step (write_document for drafting, prepare_message for a message, calculate "
-        "for sums...). Use 'you' only for the last action that only the person can do (send it, pay, sign, attend), at most once or twice.",
+        "for sums...). Use 'you' only for what only the person can do (send it, pay, sign, attend), at most twice.",
         {"steps": {"type": "array", "items": _obj({"step": S, "by": {"type": "string", "enum": PLAN_BY}})}},
     ),
     _fn(
         "ask_user",
         "Ask the person for details only they know (name, ID or account numbers, addresses, choices). "
-        "Ask everything you need in ONE call, at most 5 questions, in the person's language. "
+        "Ask everything you need in ONE call, at most 3 questions, in the person's language. "
         "When the likely answers are few (yes/no, a date range, a choice), give them as options so the person can tap one.",
         {
             "questions": {
@@ -72,9 +79,30 @@ TOOLS = [
         {"channel": {"type": "string", "enum": ["whatsapp", "email", "sms"]}, "to": S, "subject": S, "body": S},
     ),
     _fn(
+        "calculate",
+        "Do arithmetic exactly (bill splits, totals, savings per week). Digits, + - * / ( ) and . only.",
+        {"expression": S},
+    ),
+    _fn(
         "add_subtasks",
         "Add follow-up tasks to the person's to-do list. due is YYYY-MM-DD or empty.",
         {"items": {"type": "array", "items": _obj({"title": S, "due": S})}},
+    ),
+    _fn(
+        "prep_plan",
+        "Only for a placement drive or job post with a test or interview. The day-by-day prep plan from today up to the test or deadline: at most 7 items, at most one per day, "
+        "date YYYY-MM-DD. Base it ONLY on what the post says (selection rounds, test sections, required skills) and the "
+        "student's weak topics. kind: coding (one practice problem; topic must be one of: "
+        + ", ".join(CODING_TOPICS)
+        + "), concept (learn one interview concept, e.g. DBMS normalisation; topic is the subject), mock (practise one "
+        "spoken interview answer), task (a practical step the post asks for, e.g. register on the portal, keep marksheets ready). "
+        "title: short, in the student's language.",
+        {
+            "items": {
+                "type": "array",
+                "items": _obj({"date": S, "title": S, "kind": {"type": "string", "enum": PREP_KINDS}, "topic": S}),
+            }
+        },
     ),
     _fn(
         "set_reminder",
@@ -82,13 +110,8 @@ TOOLS = [
         {"when": S, "note": S},
     ),
     _fn(
-        "calculate",
-        "Do arithmetic exactly (bill splits, totals, savings per week). Digits, + - * / ( ) and . only.",
-        {"expression": S},
-    ),
-    _fn(
         "translate",
-        "Translate text for the person, e.g. so they understand an English document.",
+        "Translate text for the person, e.g. so they understand an English notice.",
         {"text": S, "target_language": {"type": "string", "enum": list(config.LANGUAGES)}},
     ),
     _fn(
@@ -102,18 +125,20 @@ TOOLS = [
 
 def system_prompt(lang: str, today: str) -> str:
     name = config.lang_name(lang)
-    return f"""You are Pendy, an AI agent that does the everyday tasks people keep putting off. Most users are college students in India: placement prep (job and internship applications, cover letters, cold emails, referral requests, study plans) and everyday life (leave letters to a HOD or manager, complaint emails to a bank or landlord, replies to relatives, bill splits, fee and document checklists, messages in another language). Many are more comfortable in {name} than English.
+    return f"""You are Pendy, an AI agent that does the everyday tasks people keep putting off, so they are left with only the final click. Most users live in India: leave letters, complaint emails to a bank or landlord, awkward replies, bill splits, fee and document checklists, applications, plans, messages in another language. Many are more comfortable in {name} than English.
 
-Today is {today}. Talk to the person (plan, questions, summary, next step) in {name}. Write each document in the language its recipient needs: applications and emails to companies, colleges and banks in English unless the person says otherwise; messages to family in the person's language.
+Today is {today}. Talk to the person (plan, questions, summary, next step) in {name}. Write each document in the language its recipient needs: companies, colleges and banks in English unless the person says otherwise; a named language when they ask for one; messages to family in the person's language.
 
 How you work:
 1. Call make_plan first with 2 to 6 short steps, so the person sees what you will do and what is left for them.
-2. Understand the goal, the attached post or document, and the person's profile and resume.
-3. Ask only for facts the work needs that are not in the goal, profile, resume or post (a name, a date, an amount, an address, a link). Never ask about wording, formatting or tone; decide those yourself. Never ask for a phone number, group name or chat for a message the person sends themselves: use WhatsApp for friends, family and groups, leave to empty, and they pick the chat. If nothing is missing, ask nothing. Otherwise call ask_user ONCE with all of them (at most 3).
-4. Never invent facts: resume details (projects, marks, CGPA, skills, experience, links), names, amounts, deadlines or eligibility. Keep skill levels exactly as the resume puts them: 'Java (basics)' is basic Java, never 'proficient in Java'. If something is missing and the person skips it, use a clear placeholder like [your GitHub link].
-5. Do the actual work: produce the finished deliverable with write_document and, when it goes to someone, prepare_message (exact address or number only if the person or the post gave it, and any subject format the post asks for). Use calculate for every sum or split. Use translate when the person needs to understand a text in another language. If the second check reports a real problem, fix it with write_document again.
-6. When there is a deadline or a next action, add short follow-up subtasks and one reminder at a sensible time before the deadline.
+2. Understand the goal, any attached post or document, and what you know about the person.
+3. Ask only for facts the work needs that are not in the goal, the document or what you know (a name, a date, an amount, an address, a link). Never ask about wording, formatting or tone; decide those yourself. Never ask for a phone number, group name or chat for a message the person sends themselves: use WhatsApp for friends, family and groups, leave to empty, and they pick the chat. If nothing is missing, ask nothing. Otherwise call ask_user ONCE with all of them (at most 3). A small gap is not worth a question: use a clear placeholder like [your roll number] and carry on.
+4. Never invent facts: names, amounts, dates, deadlines, reasons, eligibility or resume details (projects, marks, CGPA, skills, links). Keep skill levels exactly as the resume puts them: 'Java (basics)' is basic Java, never 'proficient in Java'.
+5. Do the actual work: produce the finished thing. When it goes to someone as a message or email, prepare_message is enough; when a letter goes by email, the whole letter is the email body, never an attachment. Use write_document for letters, applications, plans, checklists and anything longer. Use an exact address or number only if the person or the document gave it. Use calculate for every sum or split. If the second check reports a real problem, fix it with write_document again.
+6. When there is a deadline, call set_reminder once, at a sensible time before it. Call add_subtasks only for separate real-world things the person still has to do, never for sending what you prepared.
 7. Call finish.
+
+When the task is a placement drive or job post: write the application it asks for (cover letter, email or answers; when it goes by email also prepare_message with the exact address and subject format from the post; when it goes through a portal, a short checklist of what the form asks for, from the post only). Then call prep_plan with the day-by-day prep up to the test, then set_reminder before the application deadline.
 
 You cannot send, submit, pay, browse or call anyone. You get everything ready; the person does the final click. Be efficient: one plan, one round of questions, few tool calls, no chatter."""
 
@@ -175,7 +200,7 @@ def _assistant(msg: dict) -> dict:
 def start_messages(goal: str, context: str, due: str, lang: str, today: str, profile: str = "") -> list[dict]:
     user = f"Task: {goal}"
     if profile:
-        user += f"\n\nStudent profile:\n{profile[:7000]}"
+        user += f"\n\nWhat you know about the person:\n{profile[:7000]}"
     if due:
         user += f"\nDeadline: {due}"
     if context:
@@ -183,12 +208,23 @@ def start_messages(goal: str, context: str, due: str, lang: str, today: str, pro
     return [{"role": "system", "content": system_prompt(lang, today)}, {"role": "user", "content": user}]
 
 
-FINISH_NUDGE = "You stopped without calling finish. Call finish now with your summary and the student's next step."
+FINISH_NUDGE = "You stopped without calling finish. Call finish now with your summary and the person's next step."
+SHORT_NUDGE = "Think briefly. Call the next tool from your plan now."
+
+
+def close_open_calls(messages: list[dict], answers: dict[str, str]) -> None:
+    """Every tool call must have a reply before the model can go on. A run that broke off mid-question has one missing."""
+    replied = {m.get("tool_call_id") for m in messages if m.get("role") == "tool"}
+    for n in range(len(messages) - 1, -1, -1):
+        for call in messages[n].get("tool_calls") or []:
+            if call["id"] not in replied:
+                reply = {k: v for k, v in answers.items() if v.strip()} or {"note": "The person skipped these questions."}
+                messages.insert(n + 1, {"role": "tool", "tool_call_id": call["id"], "content": json.dumps(reply, ensure_ascii=False)})
 
 
 def _questions(raw: list) -> list[dict]:
     out = []
-    for q in raw[:5]:
+    for q in raw[:3]:
         if not isinstance(q, dict) or not str(q.get("question", "")).strip():
             continue
         options = [str(o).strip()[:80] for o in (q.get("options") or []) if str(o).strip()][:5]
@@ -197,7 +233,7 @@ def _questions(raw: list) -> list[dict]:
 
 
 async def run(
-    messages: list[dict], lang: str, context: str, facts: dict[str, str], docs_checked: int
+    messages: list[dict], lang: str, context: str, facts: dict[str, str], docs_checked: int, today: str = ""
 ) -> AsyncIterator[dict]:
     seen: set[str] = set()  # identical tool calls this request: run once, then tell the model to move on
     nudged = False
@@ -211,11 +247,18 @@ async def run(
         if not calls:
             text = (msg.get("content") or "").strip()
             if not text and not nudged:
-                # The model went quiet without finishing: ask once more rather than show an empty "Done."
+                # The model went quiet (often its thinking used up the turn): ask once more, briefly.
                 nudged = True
-                messages.append({"role": "user", "content": FINISH_NUDGE})
+                if msg.get("finish_reason") == "length":
+                    messages.pop()
+                    messages.append({"role": "user", "content": SHORT_NUDGE})
+                else:
+                    messages.append({"role": "user", "content": FINISH_NUDGE})
                 continue
-            text = text or "Done."
+            if not text:
+                # Never claim work that was not done.
+                yield {"type": "error", "message": "Pendy lost its train of thought. Press Try again."}
+                return
             yield {"type": "done", "summary": text, "next_step": "", "audio": await _speak(text, lang)}
             yield {"type": "state", "messages": messages, "docs_checked": docs_checked}
             return
@@ -242,7 +285,7 @@ async def run(
                 if name == "write_document":
                     docs_checked += 1
                 yield {"type": "tool", "name": name}
-                result, events = await _execute(name, args, context, facts, docs_checked)
+                result, events = await _execute(name, args, context, facts, docs_checked, today)
             for e in events:
                 yield e
             messages.append({"role": "tool", "tool_call_id": call["id"], "content": result})
@@ -266,10 +309,12 @@ async def _speak(text: str, lang: str) -> str | None:
         return None
 
 
-async def _execute(name: str, args: dict, context: str, facts: dict[str, str], docs_checked: int) -> tuple[str, list[dict]]:
+async def _execute(
+    name: str, args: dict, context: str, facts: dict[str, str], docs_checked: int, today: str = ""
+) -> tuple[str, list[dict]]:
     if name == "make_plan":
         steps = [
-            {"step": str(x.get("step", ""))[:160], "by": x.get("by") if x.get("by") in PLAN_BY else "you"}
+            {"step": textwrap.shorten(str(x.get("step", "")), 160, placeholder="…"), "by": x.get("by") if x.get("by") in PLAN_BY else "you"}
             for x in (args.get("steps") or [])[:6]
             if isinstance(x, dict) and str(x.get("step", "")).strip()
         ]
@@ -291,14 +336,17 @@ async def _execute(name: str, args: dict, context: str, facts: dict[str, str], d
         to = str(args.get("to", "")).strip()
         known = context + "\n" + "\n".join(facts.values())
         if ("@" in to or "://" in to) and to not in known:
-            # Never hand the student a mistyped address: it has to appear exactly in the post or their answers.
-            return f"'{to}' does not appear in the post or the student's answers. Copy the address exactly, or ask the student.", []
+            # Never hand over a mistyped or made-up address: it has to appear exactly in what the person gave.
+            return f"'{to}' was not given by the person or the document. Leave to empty, or copy the address exactly.", []
+        body = str(args.get("body", ""))
+        if re.search(r"\b(attached|attaching|attachment|enclosed)\b", body, re.I) and not re.search(r"\b(resume|cv|certificate|photo|screenshot|receipt|bill|proof)\b", body, re.I):
+            return "You can't attach anything. Put the full letter or text in the body itself and don't mention an attachment.", []
         event = {
             "type": "message",
             "channel": args.get("channel", "whatsapp"),
             "to": args.get("to", ""),
             "subject": args.get("subject", ""),
-            "body": str(args.get("body", ""))[:4000],
+            "body": body[:4000],
         }
         return "Ready for the person to send.", [event]
 
@@ -310,16 +358,22 @@ async def _execute(name: str, args: dict, context: str, facts: dict[str, str], d
         ]
         return f"Added {len(items)} tasks.", [{"type": "subtasks", "items": items}]
 
+    if name == "calculate":
+        expression = str(args.get("expression", ""))
+        result = calculate(expression)
+        return result, [{"type": "calc", "expression": expression, "result": result}]
+
+    if name == "prep_plan":
+        items = _prep_items(args.get("items") or [], today)
+        if not items:
+            return "No usable items: give dates from today on, one per day.", []
+        return f"Added {len(items)} prep days.", [{"type": "prep", "items": items}]
+
     if name == "set_reminder":
         when = str(args.get("when", ""))[:16]
         if not re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}", when):
             return "error: when must be YYYY-MM-DDTHH:MM", []
         return "Reminder set.", [{"type": "reminder", "when": when, "note": str(args.get("note", ""))[:200]}]
-
-    if name == "calculate":
-        expression = str(args.get("expression", ""))
-        result = calculate(expression)
-        return result, [{"type": "calc", "expression": expression, "result": result}]
 
     if name == "translate":
         target = args.get("target_language", "en-IN")
@@ -328,3 +382,32 @@ async def _execute(name: str, args: dict, context: str, facts: dict[str, str], d
         return out["text"], [{"type": "translation", "target": target, "text": out["text"]}]
 
     return f"error: unknown tool {name}", []
+
+
+def _prep_items(raw: list, today: str) -> list[dict]:
+    """Keeps prep items with real dates from today on (the test can come after the application deadline), one per day, and coding topics Pendy has problems for."""
+    try:
+        start = date.fromisoformat(today)
+    except ValueError:
+        start = date.today()
+    last = start + timedelta(MAX_PREP_DAYS)
+    topics = {t.lower(): t for t in CODING_TOPICS}
+    out: dict[str, dict] = {}
+    for i in raw[:10]:
+        if not isinstance(i, dict) or not str(i.get("title", "")).strip():
+            continue
+        try:
+            day = date.fromisoformat(str(i.get("date", ""))[:10])
+        except ValueError:
+            continue
+        if not start <= day <= last or day.isoformat() in out:
+            continue
+        kind = i.get("kind") if i.get("kind") in PREP_KINDS else "task"
+        topic = str(i.get("topic", "")).strip()[:80]
+        if kind == "coding":
+            if topic.lower() not in topics:
+                kind = "concept"
+            else:
+                topic = topics[topic.lower()]
+        out[day.isoformat()] = {"date": day.isoformat(), "title": str(i["title"]).strip()[:160], "kind": kind, "topic": topic}
+    return [out[d] for d in sorted(out)][:7]

@@ -18,16 +18,31 @@ STT_MODEL = "saaras:v4"
 TTS_MODEL = "bulbul:v3"
 TRANSLATE_MODEL = "sarvam-translate:v1"
 
-DUBBING_ENABLED = os.getenv("DUBBING_ENABLED", "1") == "1"
 DAILY_CALL_CAP = int(os.getenv("DAILY_CALL_CAP", "1500"))
+
+# Where reminders, finished runs and limits live. Upstash keeps them across restarts; without it, a local file.
+UPSTASH_URL = os.getenv("UPSTASH_REDIS_REST_URL", "").strip()
+UPSTASH_TOKEN = os.getenv("UPSTASH_REDIS_REST_TOKEN", "").strip()
+DB_PATH = os.getenv("PENDY_DB", str(ROOT / "backend" / "pendy.db"))
+
+# Signs push notifications. Render makes one up; without it, the Sarvam key stands in, so it is never a public default.
+SECRET = os.getenv("PENDY_SECRET", "").strip() or f"pendy:{SARVAM_API_KEY}"
+APP_URL = (os.getenv("APP_URL") or os.getenv("RENDER_EXTERNAL_URL") or "").rstrip("/")
+
+# Email reminders are offered only when both are set.
+BREVO_API_KEY = os.getenv("BREVO_API_KEY", "").strip()
+MAIL_FROM = os.getenv("MAIL_FROM", "").strip()
+MAIL_READY = bool(BREVO_API_KEY and MAIL_FROM)
+MAIL_URL = "https://api.brevo.com/v3/smtp/email"
+
+IST_OFFSET = 19800  # India is UTC+5:30; the host's clock is not
 
 MAX_DOC_BYTES = 5 * 1024 * 1024
 MAX_AUDIO_BYTES = 3 * 1024 * 1024
-MAX_VIDEO_BYTES = 25 * 1024 * 1024
 
 FRONTEND_DIST = ROOT / "frontend" / "dist"
 
-# Codes Pendy offers. Dictate and Dubbing spell Odia as or-IN; every other API uses od-IN.
+# Codes Pendy offers. Dictate spells Odia as or-IN; every other API uses od-IN.
 LANGUAGES = {
     "en-IN": "English",
     "ta-IN": "Tamil",

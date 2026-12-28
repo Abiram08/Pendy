@@ -24,147 +24,6 @@ def _lang_rule(lang: str) -> str:
     return f"Write every user-facing sentence in {config.lang_name(lang)}."
 
 
-# ---------- Capture ----------
-
-async def parse_task(text: str, today: str, lang: str) -> dict:
-    schema = _obj({"title": STR, "due": STR, "tags": STR_LIST})
-    start = date.fromisoformat(today)
-    days = [start + timedelta(n) for n in range(14)]
-    calendar = ", ".join(f"{d.strftime('%A')} {d.isoformat()}" for d in days)
-    task = await sarvam.chat(
-        [
-            {"role": "system", "content": STYLE},
-            {
-                "role": "user",
-                "content": (
-                    f"Today is {start.strftime('%A')} {today}. The next 14 days: {calendar}.\n"
-                    "Turn what the person said into one task.\n"
-                    "title: a short imperative task title in the same language they used (max 10 words).\n"
-                    "due: the deadline as YYYY-MM-DD if they gave or implied one (look weekdays up in the list above), "
-                    "else an empty string.\n"
-                    "tags: 0-2 lowercase one-word English tags such as home, study, money, work.\n\n"
-                    f"They said: {text}"
-                ),
-            },
-        ],
-        schema=schema,
-        reasoning="none",
-        max_tokens=400,
-    )
-    if task.get("due", "") < today:  # a deadline in the past is a misread, not something they said
-        task["due"] = ""
-    return task
-
-
-DUMP_WHO = ["pendy", "you"]
-
-
-_WEEKDAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
-
-
-def _weekday_date(words: str, today: date) -> str:
-    """'by Friday' -> the coming Friday; 'tomorrow' -> tomorrow. Empty when the words name no such day."""
-    low = words.lower()
-    if "tomorrow" in low:
-        return (today + timedelta(1)).isoformat()
-    if re.search(r"\btoday\b|\btonight\b", low):
-        return today.isoformat()
-    for n, name in enumerate(_WEEKDAYS):
-        if re.search(rf"\b{name[:3]}(?:{name[3:]})?\b", low):
-            ahead = (n - today.weekday()) % 7
-            if ahead == 0 or "next" in low.split():
-                ahead = ahead or 7
-            return (today + timedelta(ahead)).isoformat()
-    return ""
-
-
-async def triage(text: str, today: str, now: str, lang: str) -> dict:
-    """Splits a brain dump into tasks and decides which ones the agent can do by itself."""
-    item = _obj(
-        {
-            "title": STR,
-            "deadline_words": STR,
-            "due": STR,
-            "tags": STR_LIST,
-            "who": {"type": "string", "enum": DUMP_WHO},
-            "goal": STR,
-            "first_step": STR,
-            "remind_at": STR,
-        }
-    )
-    schema = _obj({"items": {"type": "array", "items": item}, "summary": STR})
-    start = date.fromisoformat(today)
-    calendar = ", ".join(f"{d.strftime('%A')} {d.isoformat()}" for d in (start + timedelta(n) for n in range(14)))
-    out = await sarvam.chat(
-        [
-            {"role": "system", "content": STYLE},
-            {
-                "role": "user",
-                "content": (
-                    f"Today is {start.strftime('%A')} {today}, the time is {now}. The next 14 days: {calendar}.\n"
-                    "The person dumped everything they are putting off. Split it into separate tasks (at most 8), "
-                    "in the order they said them. For each:\n"
-                    "title: short imperative title in the language they used (max 10 words).\n"
-                    "deadline_words: the words they used for this task's deadline, in English (e.g. 'by Friday', 'on Monday', "
-                    "'by 5 January', 'tomorrow'), or empty if they gave none.\n"
-                    "due: deadline as YYYY-MM-DD only if they gave or implied one (look weekdays up above), else empty. Never guess.\n"
-                    "tags: 0-2 lowercase one-word English tags such as college, money, home, job, family.\n"
-                    "who: 'pendy' when an AI agent can do the real work by writing: an email, letter, application, message, "
-                    "reply, plan, checklist, bill split or translation that the person only has to check and send. "
-                    "'you' when it needs the person's body, money or presence: paying, calling, buying, going somewhere, "
-                    "studying, practising, cleaning, submitting in person.\n"
-                    "goal: for 'pendy', one clear instruction for the agent in English that keeps every detail they gave "
-                    "(names, amounts, dates, who it goes to). Add nothing they did not say. For 'you', empty.\n"
-                    f"first_step: for 'you', one tiny first action under 2 minutes, in {config.lang_name(lang)}. For 'pendy', empty.\n"
-                    "remind_at: for 'you', a sensible local time YYYY-MM-DDTHH:MM after now and before the deadline "
-                    "(daytime, 08:00-21:00), else empty. For 'pendy', empty.\n"
-                    f"summary: one warm sentence in {config.lang_name(lang)} on what Pendy will do and what is left for them.\n\n"
-                    f"They said: {text}"
-                ),
-            },
-        ],
-        schema=schema,
-        # With a schema the API skips reasoning; "low" only spent the token budget and cut the answer short.
-        reasoning="none",
-        temperature=0.2,
-        max_tokens=6000,
-    )
-    stamp = f"{today}T{now}"
-    items = []
-    for i in out.get("items", [])[:8]:
-        if not str(i.get("title", "")).strip():
-            continue
-        words = str(i.get("deadline_words", "")).strip()
-        due = i.get("due", "") if re.fullmatch(r"\d{4}-\d{2}-\d{2}", i.get("due", "") or "") and i["due"] >= today else ""
-        # No deadline words, no deadline; weekday maths is done here, exactly, not by the model.
-        due = (_weekday_date(words, start) or due) if words else ""
-        remind = i.get("remind_at", "") or ""
-        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}", remind) or remind <= stamp or (due and remind[:10] > due):
-            remind = ""
-        who = i.get("who") if i.get("who") in DUMP_WHO else "you"
-        if who == "you" and not remind:
-            # Every task left to the person gets a nudge: the evening before the deadline, else tomorrow evening.
-            day = date.fromisoformat(due) - timedelta(1) if due else start + timedelta(1)
-            remind = f"{max(day, start).isoformat()}T19:00"
-            if remind <= stamp:
-                remind = f"{(start + timedelta(1)).isoformat()}T09:00" if not due or due > today else ""
-        goal = str(i.get("goal", "")).strip()
-        if who == "pendy" and not goal:
-            goal = i["title"]
-        items.append(
-            {
-                "title": str(i["title"])[:200],
-                "due": due,
-                "tags": [str(t)[:20] for t in (i.get("tags") or [])[:2]],
-                "who": who,
-                "goal": goal[:1000] if who == "pendy" else "",
-                "first_step": str(i.get("first_step", ""))[:200] if who == "you" else "",
-                "remind_at": remind if who == "you" else "",
-            }
-        )
-    return {"items": items, "summary": str(out.get("summary", ""))[:400]}
-
-
 async def read_job(post: str, resume: str, role: str, today: str, lang: str) -> dict:
     status = {"type": "string", "enum": ["meets", "does_not_meet", "unknown"]}
     rule = _obj({"rule": STR, "status": status, "evidence": STR})
@@ -181,6 +40,8 @@ async def read_job(post: str, resume: str, role: str, today: str, lang: str) -> 
             "how_to_apply": STR,
             "apply_to": STR,
             "asks_for": STR_LIST,
+            "rounds": STR_LIST,
+            "key_dates": {"type": "array", "items": _obj({"label": STR, "date": STR})},
             "summary": STR,
             "first_step": STR,
         }
@@ -209,6 +70,8 @@ async def read_job(post: str, resume: str, role: str, today: str, lang: str) -> 
                     "how_to_apply: how to apply, as written. apply_to: the exact email address or link from the post; "
                     "if it gives none but starts with 'Job link:', use that link; otherwise empty.\n"
                     "asks_for: what the application must include (cover letter, resume, subject line format...).\n"
+                    "rounds: the selection process as the post lists it (e.g. 'Online test: aptitude, coding', 'Technical interview'), in order; empty if not given.\n"
+                    "key_dates: every dated event the post gives (registration closes, online test, interview), label as written, date YYYY-MM-DD. Never guess.\n"
                     "summary: 2 plain English sentences.\n"
                     f"first_step: one tiny first action under 2 minutes, in {config.lang_name(lang)}.\n\n"
                     f"JOB POST:\n{post[:10000]}\n\nRESUME:\n{resume[:6000] or '(none given)'}"
@@ -225,45 +88,10 @@ async def read_job(post: str, resume: str, role: str, today: str, lang: str) -> 
 
 # ---------- Prism decisions ----------
 
-URGENCY_LEVELS = ["can wait", "this month", "this week", "soon", "urgent"]
-
-
-async def urgency(title: str, due: str, today: str, context: str = "") -> dict:
-    state = f"Today: {today}\nTask: {title}\nDeadline: {due or 'none given'}\nContext: {context[:1500]}"
-    answers = await sarvam.decide(
-        state,
-        {
-            "urgency": {
-                "type": "score",
-                "instructions": "How urgently should this person act, considering the deadline and the cost of missing it?",
-                "criteria": [
-                    "Can wait: no deadline or months away, little cost to delay",
-                    "This month: deadline in a few weeks",
-                    "This week: deadline within about 7 days or a real cost to delay",
-                    "Soon: deadline in 2-3 days or a penalty, loss of money or opportunity",
-                    "Urgent: due today or tomorrow, or already overdue",
-                ],
-            }
-        },
-    )
-    ans = answers.get("urgency", {})
-    level = _score_index(ans)
-    return {"level": level, "label": URGENCY_LEVELS[level], "confidence": ans.get("confidence")}
-
-
 def _score_index(ans: dict) -> int:
+    """A Prism score as 0 to 4. Names are not expected here, so anything else counts as the middle."""
     score = ans.get("score")
-    if isinstance(score, (int, float)):
-        value = int(round(score))
-        # Prism may count levels from 0 or from 1.
-        if value >= len(URGENCY_LEVELS):
-            value = len(URGENCY_LEVELS) - 1
-        return max(0, value)
-    if isinstance(score, str):
-        for i, name in enumerate(URGENCY_LEVELS):
-            if score.lower().startswith(name.split()[0]):
-                return i
-    return 2
+    return min(4, max(0, round(score))) if isinstance(score, (int, float)) else 2
 
 
 REASONS = {
@@ -442,64 +270,6 @@ async def reminder_line(title: str, step: str, reward: str, lang: str) -> str:
     )
 
 
-# ---------- Today's 3 ----------
-
-async def pick_application(apps: list[dict], today: str) -> str | None:
-    """Prism chooses which open application to work on today."""
-    if not apps:
-        return None
-    if len(apps) == 1:
-        return apps[0]["id"]
-    options = {f"a{i}": f"{a['title']} (deadline: {a.get('due') or 'none given'})" for i, a in enumerate(apps[:20])}
-    answers = await sarvam.decide(
-        f"Today is {today}. A student has these unfinished job applications.",
-        {
-            "pick": {
-                "type": "choice",
-                "instructions": "Which ONE application should the student work on today? Prefer the nearest real deadline.",
-                "criteria": options,
-            }
-        },
-    )
-    choice = answers.get("pick", {}).get("choice")
-    index = int(choice[1:]) if isinstance(choice, str) and choice[1:].isdigit() else 0
-    return apps[min(index, len(apps) - 1)]["id"]
-
-
-async def plan_today(role: str, weak: list[str], app_title: str, coding_title: str, done_concepts: list[str], lang: str) -> dict:
-    schema = _obj(
-        {
-            "concept_title": STR,
-            "concept_topic": STR,
-            "why_application": STR,
-            "why_coding": STR,
-            "why_concept": STR,
-        }
-    )
-    return await sarvam.chat(
-        [
-            {"role": "system", "content": STYLE + " " + _lang_rule(lang)},
-            {
-                "role": "user",
-                "content": (
-                    f"A student preparing for '{role or 'software roles'}' placements keeps putting off practice. "
-                    f"Weak topics: {', '.join(weak) or 'not given'}. Concepts already done: {', '.join(done_concepts[-15:]) or 'none'}.\n"
-                    f"Today's application: {app_title or 'none'}. Today's coding problem: {coding_title}.\n"
-                    "Pick ONE small interview concept for today that takes about 5 minutes to learn, from their weak topics, "
-                    "not one already done. concept_title: short and specific, in English (e.g. 'BFS vs DFS: when to use which'). "
-                    "concept_topic: the weak topic it belongs to. "
-                    "why_application, why_coding, why_concept: one short encouraging line each saying why it is today's pick "
-                    "If there is an application, why_application must not be empty: say why today, using its deadline. "
-                    "Leave it empty only when the application is 'none'."
-                ),
-            },
-        ],
-        schema=schema,
-        reasoning="none",
-        max_tokens=600,
-    )
-
-
 async def explain_concept(title: str, topic: str, role: str, lang: str) -> dict:
     schema = _obj({"explainer": STR, "example": STR, "interview_question": STR, "answer_hint": STR})
     return await sarvam.chat(
@@ -596,12 +366,12 @@ async def grade_answer(question: str, rubric: str, answer: str, lang: str) -> di
 async def briefing(kind: str, lang: str, due_today: list[str], done_today: list[str], soon: list[str], moved: int) -> str:
     if kind == "morning":
         brief = (
-            "It is the student's morning briefing. Greet them briefly, name today's tasks (at most 3), mention any deadline "
+            "It is the person's morning briefing. Greet them briefly, name today's tasks (at most 3), mention any deadline "
             "coming soon, and say the single first thing to start with."
         )
     else:
         brief = (
-            "It is the student's evening wrap-up. Name what they finished today and praise it briefly. If tasks were moved "
+            "It is the person's evening wrap-up. Name what they finished today and praise it briefly. If tasks were moved "
             "to tomorrow, say so kindly without guilt. End with one line about tomorrow."
         )
     return await sarvam.chat(
@@ -623,3 +393,185 @@ async def briefing(kind: str, lang: str, due_today: list[str], done_today: list[
         max_tokens=250,
         temperature=0.7,
     )
+
+
+# ---------- Capture ----------
+
+# What a task comes down to. The first group is work the agent can do by writing; the rest needs the person.
+PENDY_KINDS = ["message_someone", "email_or_letter", "plan_or_list", "work_out_sums", "translate", "write_something"]
+YOUR_KINDS = ["pay", "phone_call", "buy", "go_somewhere", "study_or_practise", "do_by_hand"]
+# How people name days, by the start of the word: English, then Tamil, Hindi/Marathi, Telugu, Kannada, Malayalam,
+# Bengali, Gujarati, Punjabi, Odia, and the common spellings in English letters. Monday first.
+_DAY_STEMS = [
+    ["monday", "mon", "திங்க", "सोम", "సోమ", "ಸೋಮ", "തിങ്ക", "সোম", "સોમ", "ਸੋਮ", "ସୋମ", "thingal", "thinkal", "somvar", "somwar"],
+    ["tuesday", "tue", "tues", "செவ்வா", "मंगल", "మంగళ", "ಮಂಗಳ", "ചൊവ്വ", "মঙ্গল", "મંગળ", "ਮੰਗਲ", "ମଙ୍ଗଳ", "sevvai", "chevvai", "mangalvar", "mangalwar"],
+    ["wednesday", "wed", "புதன்", "बुध", "బుధ", "ಬುಧ", "ബുധ", "বুধ", "બુધ", "ਬੁੱਧ", "ବୁଧ", "budhan", "pudhan", "budhvar", "budhwar"],
+    ["thursday", "thu", "thur", "thurs", "வியாழ", "गुरु", "గురు", "ಗುರು", "വ്യാഴ", "বৃহস্পতি", "ગુરુ", "ਵੀਰ", "ਗੁਰੂ", "ଗୁରୁ", "viyazh", "viyalan", "guruvar", "guruwar"],
+    ["friday", "fri", "வெள்ளி", "शुक्र", "శుక్ర", "ಶುಕ್ರ", "വെള്ളി", "শুক্র", "શુક્ર", "ਸ਼ੁੱਕਰ", "ଶୁକ୍ର", "velli", "shukravar", "shukrawar", "sukravar"],
+    ["saturday", "sat", "சனி", "शनि", "శని", "ಶನಿ", "ശനി", "শনি", "શનિ", "ਸ਼ਨੀ", "ଶନି", "sani", "shanivar", "shaniwar"],
+    ["sunday", "sun", "ஞாயி", "रवि", "इतवार", "ఆది", "ಭಾನು", "ಆದಿ", "ഞായ", "রবি", "રવિ", "ਐਤ", "ରବି", "nyayiru", "ravivar", "raviwar", "itwar"],
+]
+_TOMORROW = ["tomorrow", "நாளை", "कल", "उद्या", "రేపు", "ನಾಳೆ", "നാളെ", "কাল", "આવતીકાલ", "કાલ", "ਕੱਲ੍ਹ", "ਭਲਕੇ", "କାଲି", "naalai", "nalaiku", "naalaiku"]
+_TODAY = ["today", "tonight", "இன்று", "இன்னைக்", "இன்னிக்", "आज", "ఈరోజు", "ఇవాళ", "ಇಂದು", "ಇವತ್ತು", "ഇന്ന്", "আজ", "આજ", "ਅੱਜ", "ଆଜି", "innaiku", "inniku"]
+# After next week, the model's own reading is better than simple weekday counting.
+_FAR = re.compile(r"next|after|following|அடுத்த|अगले|पुढ|వచ్చే|ಮುಂದಿನ|അടുത്ത|আগামী|આવતા|ਅਗਲੇ|ଆସନ୍ତା|adutha|agle", re.I)
+
+
+def _names(words: list[str], stems: list[str]) -> bool:
+    # English and typed-in-English names must match whole words ("sun" is not in "sunny"); other scripts take endings.
+    return any(w == s if s.isascii() and len(s) < 5 else w.startswith(s) for w in words for s in stems)
+
+
+def day_named(said: str, today: date) -> str:
+    """'by Friday', 'வெள்ளிக்கிழமைக்குள்ள' or 'shukravar tak' -> the coming Friday. Empty when no plain day is named."""
+    words = [w.strip(".,;:!?'\"()।") for w in said.lower().split()]
+    if _FAR.search(said):
+        return ""
+    if _names(words, _TODAY):
+        return today.isoformat()
+    if _names(words, _TOMORROW):
+        return (today + timedelta(1)).isoformat()
+    for n, stems in enumerate(_DAY_STEMS):
+        if _names(words, stems):
+            return (today + timedelta((n - today.weekday()) % 7 or 7)).isoformat()
+    if _THIS_WEEK.search(said):
+        return (today + timedelta(6 - today.weekday())).isoformat()
+    return ""
+
+
+_THIS_WEEK = re.compile(r"this week|week-?end|இந்த வார|इस ह[फफ़]|इस सप्ताह|या आठवड|ఈ వార|ಈ ವಾರ|ഈ ആഴ്ച|এই সপ্তাহ|આ અઠવાડ|ਇਸ ਹਫ|indha vaar|intha vaar|is hafte|iss hafte", re.I)
+
+
+def _squash(s: str) -> str:
+    return re.sub(r"[\s.,;:!?'\"।]+", "", s.lower())
+
+
+def _belongs(title: str, deadline: str, text: str) -> bool:
+    """Whether a deadline was said about this task: some sentence with the deadline must also mention the task."""
+    task = {w[:4] for w in re.findall(r"[^\W\d_][\w\u0900-\u0DFF]{2,}", title.lower())}
+    for sentence in re.split(r"[.!?।\n]+", text.lower()):
+        if _squash(deadline) in _squash(sentence) and any(w[:4] in task for w in re.findall(r"[^\W\d_][\w\u0900-\u0DFF]{2,}", sentence)):
+            return True
+    return False
+
+
+def _real_date(s: str) -> str:
+    try:
+        return date.fromisoformat(s).isoformat()
+    except ValueError:
+        return ""
+
+
+async def triage(text: str, today: str, now: str, lang: str, notice: str = "") -> dict:
+    """Splits a brain dump into tasks and decides which ones the agent can do by itself."""
+    start = date.fromisoformat(today)
+    days = [start + timedelta(n) for n in range(14)]
+    months = [f"{start.year + (start.month - 1 + n) // 12}-{(start.month - 1 + n) % 12 + 1:02}" for n in range(12)]
+    item = _obj(
+        {
+            "title": STR,
+            "deadline_words": STR,
+            "due_month": {"type": "string", "enum": ["", *months]},
+            "due_day": {"type": "string", "enum": ["", *(str(d) for d in range(1, 32))]},
+            "tags": STR_LIST,
+            "kind": {"type": "string", "enum": PENDY_KINDS + YOUR_KINDS},
+            "goal": STR,
+            "first_step": STR,
+            # Picked from fixed lists: asked for a free date and time, the model can loop on digits until it is cut off.
+            "remind_day": {"type": "string", "enum": ["", *(d.isoformat() for d in days)]},
+            "remind_time": {"type": "string", "enum": ["", *(f"{h:02}:{m}" for h in range(6, 23) for m in ("00", "30"))]},
+        }
+    )
+    language = {"type": "string", "enum": list(config.LANGUAGES)}
+    schema = _obj({"language": language, "items": {"type": "array", "items": item}, "summary": STR})
+    calendar = ", ".join(f"{d.strftime('%A')} {d.isoformat()}" for d in days)
+    out = await sarvam.chat(
+        [
+            {"role": "system", "content": STYLE},
+            {
+                "role": "user",
+                "content": (
+                    f"Today is {start.strftime('%A')} {today}, the time is {now}. The next 14 days: {calendar}.\n"
+                    "language: the code of the language they mainly used, even when it is typed in English letters "
+                    f"(Tanglish is ta-IN, Hinglish is hi-IN). If unsure: {lang}.\n"
+                    "The person dumped everything they are putting off. Split it into separate tasks (at most 8), "
+                    "in the order they said them. For each:\n"
+                    "title: short imperative title in the language they used (max 10 words).\n"
+                    "deadline_words: this task's own deadline, copied exactly from what they said, in their language and spelling. "
+                    "Empty if they gave this task no deadline. Never borrow another task's deadline.\n"
+                    "due_month and due_day: the deadline, only if they gave or implied one (look weekdays up above), else both empty. Never guess.\n"
+                    "tags: 0-2 lowercase one-word English tags such as college, money, home, job, family.\n"
+                    "kind: what the task comes down to. message_someone: telling, asking, informing, reminding, replying to or "
+                    "chasing a person (बताना है, சொல்லணும், cheppali). email_or_letter: applications, leave letters, complaints, "
+                    "cancellations. plan_or_list: a plan, checklist or schedule. work_out_sums: splitting or adding up money. "
+                    "write_something: any other text. An AI agent does all of these; the person only checks and sends. "
+                    "pay, phone_call (only if they said to call), buy, go_somewhere, study_or_practise, do_by_hand: "
+                    "only the person can do these.\n"
+                    "goal: for the agent's kinds, one clear instruction to the agent in English that keeps every detail they gave "
+                    "(names, amounts, dates, who it goes to). Add nothing they did not say. For the person's kinds, empty.\n"
+                    "first_step: for the person's kinds, the smallest physical action that starts it, under 2 minutes, in that same "
+                    "language. Never repeat the title. For 'pay the electricity bill': 'Open your payment app and find the biller.' "
+                    "For 'revise maths': 'Open your notes to the first chapter and read one page.' Else empty.\n"
+                    "remind_day and remind_time: when to nudge them, after now and before the deadline. Use the time they asked "
+                    "for if they gave one, else a sensible daytime one.\n"
+                    "summary: one warm sentence in that same language on what Pendy can take over and what is left for them.\n\n"
+                    + (f"They attached this document. Only turn it into tasks where it asks something of them:\n{notice}\n\n" if notice else "")
+                    + f"They said: {text or 'Tell me what I have to do from this document.'}"
+                ),
+            },
+        ],
+        schema=schema,
+        # With a schema the API skips reasoning; "low" only spent the token budget and cut the answer short.
+        reasoning="none",
+        temperature=0.2,
+        max_tokens=3500,
+    )
+    stamp = f"{today}T{now}"
+    heard = _squash(f"{text} {notice}")
+    # A deadline said once but claimed by several tasks goes only to the ones it was said about.
+    said = [str(i.get("deadline_words", "")).strip() for i in out.get("items", [])]
+    claimed = {w for w in said if w and said.count(w) > 1}
+    items = []
+    for i in out.get("items", [])[:8]:
+        if not str(i.get("title", "")).strip():
+            continue
+        title = str(i["title"]).strip()[:200]
+        title = title[:1].upper() + title[1:]
+        words = str(i.get("deadline_words", "")).strip()
+        due = _real_date(f"{i.get('due_month') or ''}-{str(i.get('due_day') or '').zfill(2)}")
+        due = due if due >= today else ""
+        # Only a deadline they really said counts, and plain days are worked out here, exactly, not by the model.
+        if _squash(words) not in heard or (words in claimed and not _belongs(title, words, text)):
+            words = ""
+        due = (day_named(words, start) or due) if words else ""
+        remind = f"{i.get('remind_day') or ''}T{i.get('remind_time') or ''}"
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}", remind) or remind <= stamp or (due and remind[:10] > due):
+            remind = ""
+        elif not due and remind[:10] > days[2].isoformat() and day_named(text, start) != remind[:10]:
+            remind = ""  # nobody asked for that wait; a loose task gets its nudge tomorrow
+        who = "pendy" if i.get("kind") in PENDY_KINDS else "you"
+        if not remind:
+            # Every task gets a nudge: the evening before the deadline, else tomorrow evening.
+            day = date.fromisoformat(due) - timedelta(1) if due else start + timedelta(1)
+            remind = f"{max(day, start).isoformat()}T19:00"
+            if remind <= stamp:
+                remind = f"{(start + timedelta(1)).isoformat()}T09:00" if not due or due > today else ""
+        step = str(i.get("first_step", "")).strip()[:200]
+        if step.lower().rstrip(".") == title.lower().rstrip("."):
+            step = ""  # a repeated title helps nobody start
+        goal = str(i.get("goal", "")).strip()
+        if who == "pendy" and not goal:
+            goal = i["title"]
+        items.append(
+            {
+                "title": title,
+                "due": due,
+                "tags": [str(t)[:20] for t in (i.get("tags") or [])[:2]],
+                "who": who,
+                "goal": goal[:1000] if who == "pendy" else "",
+                "first_step": step if who == "you" else "",
+                "remind_at": remind,
+            }
+        )
+    spoken = out.get("language") if out.get("language") in config.LANGUAGES else lang
+    return {"items": items, "summary": str(out.get("summary", ""))[:400], "lang": spoken}
