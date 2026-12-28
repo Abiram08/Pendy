@@ -5,9 +5,9 @@
   --p-ink-2: #4a463f;
   --p-muted: #8a8378;
   --p-line: #e9e3d8;
-  --p-accent: #e8962a;
-  --p-accent-ink: #9a5a05;
-  --p-accent-soft: #fdf0dc;
+  --p-accent: #6a4cff;
+  --p-accent-ink: #4a2fc9;
+  --p-accent-soft: #efeaff;
   --p-good: #2f7d4f;
   --p-good-soft: #e4f3ea;
   --p-warn: #b4541a;
@@ -50,8 +50,8 @@ a { color: var(--p-accent-ink); }
 .ghost:hover:not(:disabled) { border-color: var(--p-muted); }
 .link { padding: 0; color: var(--p-muted); text-decoration: underline; }
 .link.danger { color: var(--p-warn); margin-top: 2rem; }
-.later-btn { background: var(--p-accent-soft); color: var(--p-accent-ink); border-color: #f5d7a8; font-weight: 600; }
-.later-btn:hover { background: #fbe3bd; }
+.later-btn { background: var(--p-accent-soft); color: var(--p-accent-ink); border-color: #d4c8ff; font-weight: 600; }
+.later-btn:hover { background: #e2d9ff; }
 .later-btn.small { padding: 0.2rem 0.6rem; font-size: 0.82rem; opacity: 0; transition: opacity 0.15s; }
 .task:hover .later-btn.small, .task.selected .later-btn.small, .later-btn.small:focus-visible { opacity: 1; }
 
@@ -123,7 +123,7 @@ a { color: var(--p-accent-ink); }
 .plain { list-style: none; padding: 0; margin: 0; font-size: 0.9rem; }
 .chips { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 0.35rem; }
 .chips li { background: var(--p-paper); border: 1px solid var(--p-line); border-radius: 99px; padding: 0.1rem 0.6rem; font-size: 0.82rem; }
-.chips li.doc { background: var(--p-accent-soft); border-color: #f5d7a8; }
+.chips li.doc { background: var(--p-accent-soft); border-color: #d4c8ff; }
 .close { position: absolute; top: 0.75rem; right: 0.75rem; font-size: 1.4rem; line-height: 1; padding: 0.2rem 0.5rem; color: var(--p-muted); }
 .close.static { position: static; }
 
@@ -267,17 +267,27 @@ a { color: var(--p-accent-ink); }
 
 /* Mascot and badges */
 .buddy { display: flex; align-items: flex-end; gap: 0.5rem; }
-.mascot { flex: none; image-rendering: pixelated; }
-.mascot.happy { animation: hop 0.6s ease 2; }
-.mascot.worried { animation: wobble 2.4s ease-in-out infinite; }
-.mascot.idle { animation: bob 3s ease-in-out infinite; }
-@keyframes hop { 50% { transform: translateY(-8px); } }
-@keyframes bob { 50% { transform: translateY(-2px); } }
-@keyframes wobble { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-4deg); } 75% { transform: rotate(4deg); } }
+.mascot { flex: none; overflow: visible; }
+.mascot .mascot-body, .mascot .mascot-eyes { transform-box: fill-box; transform-origin: center; }
+.mascot .mascot-eyes { transition: transform 0.25s ease-out; }
+.mascot.idle .mascot-body { animation: breathe 4s ease-in-out infinite; }
+.mascot.idle .mascot-eyes ellipse, .mascot.worried .mascot-eyes ellipse { transform-box: fill-box; transform-origin: center; animation: blink 5s infinite; }
+.mascot.thinking .mascot-body { animation: spin 7s linear infinite; }
+.mascot.happy, .mascot.cheer { animation: hop 0.7s cubic-bezier(.3,1.6,.6,1) 3; }
+.mascot.cheer .mascot-body { animation: spin 2.4s cubic-bezier(.5,0,.5,1) infinite; }
+.mascot.worried { animation: shiver 2.6s ease-in-out infinite; }
+.mascot.sleepy .mascot-body { animation: breathe 6s ease-in-out infinite; }
+.mascot.sleepy { transform: rotate(-6deg); }
+@keyframes breathe { 50% { transform: scale(1.035) rotate(4deg); } }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes blink { 0%, 93%, 100% { transform: scaleY(1); } 96% { transform: scaleY(0.1); } }
+@keyframes hop { 40% { transform: translateY(-10%) scale(0.96, 1.05); } 70% { transform: translateY(0) scale(1.05, 0.95); } }
+@keyframes shiver { 0%, 100% { transform: rotate(0); } 20% { transform: rotate(-5deg); } 40% { transform: rotate(4deg); } 60% { transform: rotate(-2deg); } }
+@media (prefers-reduced-motion: reduce) { .mascot, .mascot * { animation: none !important; } }
 .bubble { position: relative; background: var(--p-card); border: 1px solid var(--p-line); border-radius: 10px 10px 10px 2px; padding: 0.4rem 0.6rem; font-size: 0.78rem; margin: 0 0 0.6rem; line-height: 1.35; }
 .badges { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 0.5rem; }
 .badge { background: var(--p-card); border: 1px solid var(--p-line); border-radius: var(--p-radius); padding: 0.7rem; display: flex; flex-direction: column; gap: 0.15rem; opacity: 0.55; filter: grayscale(1); }
-.badge.got { opacity: 1; filter: none; border-color: #f5d7a8; background: linear-gradient(180deg, var(--p-card), var(--p-accent-soft)); }
+.badge.got { opacity: 1; filter: none; border-color: #d4c8ff; background: linear-gradient(180deg, var(--p-card), var(--p-accent-soft)); }
 .badge-icon { font-size: 1.6rem; }
 .badge small { color: var(--p-muted); font-size: 0.75rem; }
 .celebrate .mascot { margin: 0 auto; display: block; }
