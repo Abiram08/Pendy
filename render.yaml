@@ -9,5 +9,6 @@ services:
         sync: false
       - key: DAILY_CALL_CAP
         value: "400"
-      - key: DUBBING_ENABLED
-        value: "0"
+      # Signs push notifications. Made once, then kept.
+      - key: PENDY_SECRET
+        generateValue: true

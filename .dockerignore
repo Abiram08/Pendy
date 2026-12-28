@@ -4,3 +4,13 @@
 **/.venv
 **/__pycache__
 frontend/dist
+
+# Secrets and local data, in any folder
+**/.env
+**/.env.*
+**/pendy.db*
+**/.venv
+**/node_modules
+**/__pycache__
+backend/tests
+docs
