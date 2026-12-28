@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { postForm, todayISO } from '../lib/api'
 import type { Profile } from '../lib/profile'
-import { SAMPLE_JOB } from '../lib/samples'
-import { newTask, type JobInfo, type Task, type Urgency } from '../lib/store'
+import { sampleNotice } from '../lib/samples'
+import { newTask, type JobInfo, type Task } from '../lib/store'
 import { ErrorNote, Modal, Spinner, errorText } from './ui'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
@@ -14,25 +14,27 @@ interface JobResult extends JobInfo {
   due: string
   summary: string
   first_step: string
-  urgency: Urgency
   source_text: string
 }
 
 const SAMPLE_PDF = '/sample-job-post.pdf'
 
-/** Reads a job post (pasted text, screenshot or PDF), then hands it straight to the agent to draft the application. */
+/** Adds an application: reads the notice (pasted text, link, screenshot or PDF), then hands it straight to the agent. */
 export function JobDialog({
   lang,
   profile,
+  initial = '',
   onClose,
   onReady,
 }: {
   lang: string
   profile: Profile
+  /** A post the person already attached. */
+  initial?: string
   onClose: () => void
   onReady: (t: Task) => void
 }) {
-  const [text, setText] = useState('')
+  const [text, setText] = useState(initial)
   const [link, setLink] = useState('')
   const [busy, setBusy] = useState('')
   const [err, setErr] = useState('')
@@ -48,17 +50,17 @@ export function JobDialog({
         lang,
         today: todayISO(),
       })
-      const { title, due, summary, first_step, urgency, source_text, ...job } = r
+      const { title, due, summary, first_step, source_text, ...job } = r
       onReady(
         newTask({
           title,
           due: due || undefined,
           tags: ['application'],
           kind: 'application',
-          urgency,
+          who: 'pendy',
           job,
           firstStep: first_step,
-          agentGoal: `Draft my application for this post: the cover letter or cold email it asks for, and get the email ready to send. Job: ${title}`,
+          agentGoal: `Get me ready for this job post: the application it asks for, ready to send, a day-by-day prep plan up to the test, and a reminder before the deadline. Post: ${title}`,
           source: {
             name: job.company || 'Job post',
             text: source_text,
@@ -84,15 +86,16 @@ export function JobDialog({
 
   return (
     <Modal onClose={onClose} wide label="Add a job post">
-      <p className="eyebrow">Job post to application · Document AI + Sarvam 105B</p>
-      <h2>Drop in the post you've been meaning to apply to</h2>
+      <p className="eyebrow">Job or placement post · Document AI + Sarvam 105B</p>
+      <h2>Which application have you been putting off?</h2>
       <p className="muted">
-        Pendy finds the deadline, checks eligibility against your resume, spots missing skills, and starts drafting your
-        application straight away. It only asks for what it doesn't know.
+        Paste the post, a link, or a screenshot of the WhatsApp message. Pendy reads the dates and
+        rounds, checks them against your resume, then drafts the application and plans your prep. It only asks for
+        what it doesn't know.
       </p>
       {busy ? (
         <div className="drop busy">
-          <Spinner label={`${busy} then Pendy starts drafting.`} />
+          <Spinner label={`${busy} then Pendy gets to work.`} />
         </div>
       ) : (
         <>
@@ -108,18 +111,18 @@ export function JobDialog({
               type="url"
               value={link}
               onChange={(e) => setLink(e.target.value)}
-              placeholder="Paste a job link from Internshala, Unstop, LinkedIn, a company careers page…"
+              placeholder="Paste the job link (careers page, Internshala, Unstop…)"
               aria-label="Job link"
             />
             <Button type="submit" disabled={!/^https?:\/\/\S+\.\S+/.test(link.trim())}>
-              Read this job
+              Read this link
             </Button>
           </form>
           <p className="muted small">Pendy opens only the page you paste. If a site needs a login, paste the post's text below.</p>
-          <Textarea value={text} onChange={(e) => setText(e.target.value)} rows={8} placeholder="Paste the job or internship post here" />
+          <Textarea value={text} onChange={(e) => setText(e.target.value)} rows={8} placeholder="Or paste the text of the post here" />
           <div className="row wrap">
             <Button variant="outline" type="button" disabled={text.trim().length < 40} onClick={() => void read({ text })}>
-              Read it and draft my application
+              Do this application
             </Button>
             <Button variant="outline" asChild>
               <label className="cursor-pointer">
@@ -130,58 +133,17 @@ export function JobDialog({
           </div>
           <p className="muted small">
             Try it with a made-up post:{' '}
-            <Button variant="link" className="h-auto p-0 text-muted-foreground" type="button" onClick={() => setText(SAMPLE_JOB)}>
-              paste sample text
+            <Button variant="link" className="h-auto p-0 text-muted-foreground" type="button" onClick={() => setText(sampleNotice())}>
+              paste a sample notice
             </Button>{' '}
             or{' '}
             <Button variant="link" className="h-auto p-0 text-muted-foreground" type="button" onClick={() => void samplePdf()}>
-              use sample PDF
+              use a sample job post PDF
             </Button>
           </p>
         </>
       )}
       <ErrorNote message={err} />
     </Modal>
-  )
-}
-
-export function JobCard({ task }: { task: Task }) {
-  const job = task.job
-  if (!job) return null
-  const mark = { meets: '✓', does_not_meet: '✗', unknown: '?' } as const
-  return (
-    <div className="job-card">
-      <div className="row wrap">
-        <b>
-          {job.role} · {job.company}
-        </b>
-        <span className={task.due ? 'pill warn' : 'pill'}>{job.due_text ? `Deadline: ${job.due_text}` : 'No deadline in the post'}</span>
-      </div>
-      {job.eligibility.length > 0 && (
-        <ul className="elig">
-          {job.eligibility.map((e) => (
-            <li key={e.rule} className={e.status} title={e.evidence}>
-              <span className="mark">{mark[e.status]}</span> {e.rule}
-              {e.status === 'unknown' && <span className="muted"> · not in your resume</span>}
-            </li>
-          ))}
-        </ul>
-      )}
-      {job.missing_skills.length > 0 && (
-        <p className="small">
-          <span className="muted">Missing from your resume:</span>{' '}
-          {job.missing_skills.map((s) => (
-            <span key={s} className="chip">
-              {s}
-            </span>
-          ))}
-        </p>
-      )}
-      {job.apply_to && (
-        <p className="small muted">
-          Apply to: <b>{job.apply_to}</b>
-        </p>
-      )}
-    </div>
   )
 }

@@ -4,7 +4,6 @@ import { daysUntil } from './dates'
 import { DEFAULT_ROUTINES, type Profile } from './profile'
 import type { Task } from './store'
 import { readyToSend, whatReady } from './apply'
-import type { WinEntry } from './wins'
 
 const RAN = 'pendy.routines.ran'
 
@@ -31,7 +30,6 @@ function addDaysISO(iso: string, n: number): string {
 interface Deps {
   profile: Profile | null
   tasks: Task[]
-  log: WinEntry[]
   lang: string
   update: (id: string, patch: Partial<Task>) => void
   note: (text: string) => void
@@ -48,7 +46,7 @@ export function useRoutines(deps: Deps) {
 
   useEffect(() => {
     async function tick() {
-      const { profile, tasks, log, lang, update, note, flash } = ref.current
+      const { profile, tasks, lang, update, note, flash } = ref.current
       if (!profile) return
       const r = profile.routines ?? DEFAULT_ROUTINES
       const today = todayISO()
@@ -104,10 +102,10 @@ export function useRoutines(deps: Deps) {
       if (r.evening && nowHHMM() >= r.evening && done.evening !== today) {
         markRan('evening')
         // Roll today's unfinished practice to tomorrow, so nothing silently goes overdue.
-        const roll = open.filter((t) => (t.kind === 'coding' || t.kind === 'concept') && t.due === today)
+        const roll = open.filter((t) => t.parentId && t.due === today)
         const tomorrow = addDaysISO(today, 1)
         roll.forEach((t) => update(t.id, { due: tomorrow }))
-        const doneToday = log.filter((e) => e.kind === 'done' && e.date === today).map((e) => e.title)
+        const doneToday = tasks.filter((t) => t.done && t.doneAt && todayISO(new Date(t.doneAt)) === today).map((t) => t.title)
         try {
           const b = await postJSON<{ text: string; audio: string }>('/api/briefing', {
             kind: 'evening',

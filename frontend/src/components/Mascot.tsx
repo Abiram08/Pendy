@@ -141,11 +141,3 @@ export function Mascot({
     </svg>
   )
 }
-
-export function moodLine(mood: Mood, name?: string): string {
-  if (mood === 'happy' || mood === 'cheer') return 'You did it! Pendy is proud of you.'
-  if (mood === 'worried') return `${name ? `"${name}"` : 'Something'} is overdue. One tiny step?`
-  if (mood === 'sleepy') return "Nothing done yet today. Let's start something small."
-  if (mood === 'thinking') return 'Working on it…'
-  return "Ready when you are. What's one thing to start?"
-}

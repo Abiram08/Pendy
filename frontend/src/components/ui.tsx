@@ -138,7 +138,7 @@ export function Modal({
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent
         aria-describedby={undefined}
-        className={cn('max-h-[90vh] overflow-y-auto p-7', wide ? 'sm:max-w-3xl' : 'sm:max-w-xl')}
+        className={cn('max-h-[92dvh] overflow-x-hidden overflow-y-auto p-4 pt-8 sm:p-7 [&>*]:min-w-0', wide ? 'sm:max-w-3xl' : 'sm:max-w-xl')}
       >
         <DialogTitle className="sr-only">{label}</DialogTitle>
         {children}

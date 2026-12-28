@@ -31,27 +31,34 @@ export const SAMPLE_ROLE = 'Software Development Engineer Intern'
 
 export const SAMPLE_WEAK = ['Graphs', 'Dynamic programming', 'System design basics']
 
-export const SAMPLE_JOB = `NIMBUS LEDGER TECHNOLOGIES (fictional company, demo only)
-Software Development Engineer Intern, Summer 2027 | Bengaluru (hybrid) | Stipend Rs. 40,000 per month
+/** A made-up placement cell notice. Its dates are counted from today, so the demo always has a live countdown. */
+export function sampleNotice(now = new Date()): string {
+  const day = (n: number) => {
+    const d = new Date(now)
+    d.setDate(d.getDate() + n)
+    return d.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+  }
+  return `TRAINING AND PLACEMENT CELL, SRI VAIGAI COLLEGE OF ENGINEERING (fictional, demo only)
+Campus drive: NIMBUS LEDGER TECHNOLOGIES (fictional company)
 
-About the role
-Work with our payments team on backend services in Java or Python. You will write REST APIs, fix bugs and ship small features with a mentor.
+Role: Software Development Engineer Intern, Summer 2027, Bengaluru (hybrid)
+Stipend: Rs. 40,000 per month
 
-Who can apply
-- B.E. / B.Tech in CSE, IT or ECE, graduating in 2027 or 2028
-- Minimum CGPA of 7.0 and no active backlogs
-- Must be available full time from May to July 2027
+Eligibility
+- B.E. / B.Tech CSE, IT and ECE, 2027 batch
+- Minimum 7.0 CGPA, no standing arrears
 
-Skills we look for
-- Strong data structures and algorithms
-- Java or Python
-- SQL and REST APIs
-- Git
-- Good to have: Docker, React
+Skills they look for: data structures and algorithms, Java or Python, SQL, Git
 
 How to apply
-Email your resume (PDF) and a short cover letter (under 250 words) to campus-hiring@nimbusledger.example
-Use the subject line: SDE Intern 2027 - <Your Name> - <College>
-Last date to apply: 8 January 2027
-Shortlisted students get an online coding test on 15 January 2027.
-`
+Email your resume (PDF) with a short cover note (under 200 words) to campus-hiring@nimbusledger.example
+Subject line: SDE Intern 2027 - <Your Name> - <Department>
+Last date to apply: ${day(4)}
+
+Selection process
+1. Online test on ${day(8)}: aptitude (30 min), two coding questions (60 min)
+2. Technical interview on ${day(10)}: DSA, DBMS and your projects
+3. HR interview on the same day
+
+Students who apply must attend all rounds. Contact the placement office for doubts.`
+}

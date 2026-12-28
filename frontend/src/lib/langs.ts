@@ -17,3 +17,18 @@ export type LangCode = (typeof LANGS)[number]['code']
 export function langName(code: string): string {
   return LANGS.find((l) => l.code === code)?.name ?? 'English'
 }
+
+const SCRIPTS: [RegExp, LangCode][] = [
+  [/[\u0B80-\u0BFF]/, 'ta-IN'],
+  [/[\u0900-\u097F]/, 'hi-IN'],
+  [/[\u0C00-\u0C7F]/, 'te-IN'],
+  [/[\u0C80-\u0CFF]/, 'kn-IN'],
+  [/[\u0D00-\u0D7F]/, 'ml-IN'],
+  [/[\u0980-\u09FF]/, 'bn-IN'],
+  [/[\u0A80-\u0AFF]/, 'gu-IN'],
+  [/[\u0A00-\u0A7F]/, 'pa-IN'],
+  [/[\u0B00-\u0B7F]/, 'od-IN'],
+]
+
+/** The voice to read a text in, from the letters it is written with. */
+export const voiceFor = (text: string): LangCode => SCRIPTS.find(([re]) => re.test(text))?.[1] ?? 'en-IN'

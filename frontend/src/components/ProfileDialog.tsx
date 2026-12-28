@@ -30,7 +30,7 @@ export function ProfileDialog({
     setBusy(true)
     setErr('')
     try {
-      const r = await postForm<{ text: string }>('/api/resume', { file })
+      const r = await postForm<{ text: string }>('/api/read', { file })
       setResume(r.text)
     } catch (e) {
       setErr(errorText(e))
@@ -42,62 +42,11 @@ export function ProfileDialog({
   const toggle = (t: string) => setWeak((w) => (w.includes(t) ? w.filter((x) => x !== t) : [...w, t]))
 
   return (
-    <Modal onClose={onClose} wide label="Your profile">
+    <Modal onClose={onClose} wide label="About you">
       <p className="eyebrow">Set up once · stays in this browser</p>
       <h2>Tell Pendy about you</h2>
-      <p className="muted">Pendy uses this to read job posts against your resume and to pick your daily practice. It never adds facts that aren't here.</p>
+      <p className="muted">The more Pendy knows, the less it asks. It never adds facts that aren't here. A resume only matters if you want help with job applications.</p>
 
-      <label className="field">
-        <span>Target role</span>
-        <Input value={role} onChange={(e) => setRole(e.target.value)} placeholder="Software Development Engineer Intern" />
-      </label>
-
-      <div className="field">
-        <span>Your resume</span>
-        <Textarea value={resume} onChange={(e) => setResume(e.target.value)} rows={9} placeholder="Paste your resume text, or upload the PDF" />
-        <div className="row wrap">
-          <Button variant="outline" asChild>
-            <label className="cursor-pointer">
-              <input type="file" className="hidden" accept=".pdf,.png,.jpg,.jpeg" onChange={(e) => e.target.files?.[0] && void upload(e.target.files[0])} />
-              {busy ? <Spinner label="Reading your resume" /> : <><UploadIcon /> Upload resume PDF</>}
-            </label>
-          </Button>
-          <Button variant="link" className="h-auto p-0 text-muted-foreground"
-            type="button"
-            onClick={() => {
-              setResume(SAMPLE_RESUME)
-              setRole(SAMPLE_ROLE)
-              setWeak(SAMPLE_WEAK)
-            }}
-          >
-            Use the sample student (made up)
-          </Button>
-        </div>
-      </div>
-
-      <div className="field">
-        <span>Weak topics you keep avoiding</span>
-        <div className="chips">
-          {[...new Set([...TOPIC_IDEAS, ...weak])].map((t) => (
-            <Button key={t} type="button" size="sm" variant={weak.includes(t) ? 'default' : 'outline'} className="rounded-full" onClick={() => toggle(t)}>
-              {t}
-            </Button>
-          ))}
-        </div>
-        <form
-          className="row"
-          onSubmit={(e) => {
-            e.preventDefault()
-            if (custom.trim()) toggle(custom.trim())
-            setCustom('')
-          }}
-        >
-          <Input value={custom} onChange={(e) => setCustom(e.target.value)} placeholder="Add your own topic" />
-          <Button variant="outline" type="submit" disabled={!custom.trim()}>
-            Add
-          </Button>
-        </form>
-      </div>
       <div className="field">
         <span>What Pendy remembers about you</span>
         {Object.keys(memory).length === 0 ? (
@@ -126,6 +75,57 @@ export function ProfileDialog({
         )}
       </div>
 
+      <label className="field">
+        <span>Job you want (optional)</span>
+        <Input value={role} onChange={(e) => setRole(e.target.value)} placeholder="Software Development Engineer Intern" />
+      </label>
+
+      <div className="field">
+        <span>Your resume (optional)</span>
+        <Textarea value={resume} onChange={(e) => setResume(e.target.value)} rows={9} placeholder="Paste your resume text, or upload the PDF" />
+        <div className="row wrap">
+          <Button variant="outline" asChild>
+            <label className="cursor-pointer">
+              <input type="file" className="hidden" accept=".pdf,.png,.jpg,.jpeg" onChange={(e) => e.target.files?.[0] && void upload(e.target.files[0])} />
+              {busy ? <Spinner label="Reading your resume" /> : <><UploadIcon /> Upload resume PDF</>}
+            </label>
+          </Button>
+          <Button variant="link" className="h-auto p-0 text-muted-foreground"
+            type="button"
+            onClick={() => {
+              setResume(SAMPLE_RESUME)
+              setRole(SAMPLE_ROLE)
+              setWeak(SAMPLE_WEAK)
+            }}
+          >
+            Use the sample student (made up)
+          </Button>
+        </div>
+      </div>
+
+      <div className="field">
+        <span>Study topics you keep avoiding (optional)</span>
+        <div className="chips">
+          {[...new Set([...TOPIC_IDEAS, ...weak])].map((t) => (
+            <Button key={t} type="button" size="sm" variant={weak.includes(t) ? 'default' : 'outline'} className="rounded-full" onClick={() => toggle(t)}>
+              {t}
+            </Button>
+          ))}
+        </div>
+        <form
+          className="row"
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (custom.trim()) toggle(custom.trim())
+            setCustom('')
+          }}
+        >
+          <Input value={custom} onChange={(e) => setCustom(e.target.value)} placeholder="Add your own topic" />
+          <Button variant="outline" type="submit" disabled={!custom.trim()}>
+            Add
+          </Button>
+        </form>
+      </div>
       <div className="field">
         <span>Pendy's routines (run while Pendy is open, and catch up when you come back)</span>
         <div className="routines">
@@ -167,7 +167,6 @@ export function ProfileDialog({
         <span className="grow" />
         <Button
           type="button"
-          disabled={!resume.trim() || !role.trim()}
           onClick={() => onSave({ resume: resume.trim(), role: role.trim(), weakTopics: weak, memory, routines })}
         >
           Save profile

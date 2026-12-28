@@ -1,4 +1,4 @@
-import { ArrowRightIcon, CheckIcon, ClockIcon, CopyIcon, ExternalLinkIcon, MailIcon, PaperclipIcon, PencilIcon, ShieldAlertIcon, ShieldCheckIcon } from 'lucide-react'
+import { ArrowRightIcon, CheckIcon, ClockIcon, CopyIcon, ExternalLinkIcon, LanguagesIcon, MailIcon, PaperclipIcon, PencilIcon, ShieldAlertIcon, ShieldCheckIcon } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -7,18 +7,19 @@ import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
 import { messageLink } from '../lib/agent'
 import { applyLink, blanks, company, fill, outgoing } from '../lib/apply'
-import { todayISO } from '../lib/api'
+import { postJSON, todayISO } from '../lib/api'
 import { friendlyDateTime } from '../lib/dates'
+import { LANGS, voiceFor } from '../lib/langs'
 import type { Task } from '../lib/store'
 import { Mascot, type Mood } from './Mascot'
-import { Modal, ReadAloud } from './ui'
+import { ErrorNote, MicButton, Modal, ReadAloud, errorText } from './ui'
 
-type Step = 'blanks' | 'read' | 'send' | 'confirm'
+type Step = 'blanks' | 'read' | 'send'
 type Stuck = null | 'menu' | 'good' | 'no'
 
 const SPRINT_SECONDS = 5 * 60
 
-const LABEL: Record<Step, string> = { blanks: 'Fill the blanks', read: 'Read it once', send: 'Send it', confirm: 'Did it go?' }
+const LABEL: Record<Step, string> = { blanks: 'Fill the blanks', read: 'Read it once', send: 'Send it' }
 
 function at(daysAhead: number, hhmm: string): string {
   const d = new Date()
@@ -36,18 +37,20 @@ function laterSlots(): { label: string; when: string }[] {
 }
 
 /**
- * The last mile of an application, where most of them die: Pendy has prepared everything,
- * and this walks the student through sending it in about five minutes. Nothing is sent from here;
- * the student opens their own email or the company's page.
+ * The last mile, where most tasks die: Pendy has prepared everything,
+ * and this walks the person through sending it in about five minutes. Nothing is sent from here;
+ * the person opens their own email or the company's page.
  */
 export function SendSprint({
   task,
+  lang,
   onUpdate,
   onSent,
   onLater,
   onClose,
 }: {
   task: Task
+  lang: string
   onUpdate: (patch: Partial<Task>) => void
   onSent: () => void
   onLater: (when: string) => void
@@ -60,7 +63,7 @@ export function SendSprint({
   const letter = task.draft?.body ?? ''
   const holes = useMemo(() => blanks(subject, body, msg ? letter : ''), [subject, body, letter, msg])
   const [vals, setVals] = useState<Record<string, string>>({})
-  const steps: Step[] = holes.length ? ['blanks', 'read', 'send', 'confirm'] : ['read', 'send', 'confirm']
+  const steps: Step[] = holes.length ? ['blanks', 'read', 'send'] : ['read', 'send']
   const [step, setStep] = useState<Step>(steps[0])
   const [stuck, setStuck] = useState<Stuck>(null)
   const [editing, setEditing] = useState(false)
@@ -99,7 +102,7 @@ export function SendSprint({
     window.setTimeout(() => setCopied(''), 1800)
   }
 
-  const mood: Mood = stuck ? 'worried' : step === 'confirm' ? 'cheer' : step === 'send' ? 'happy' : 'idle'
+  const mood: Mood = stuck ? 'worried' : step === 'send' ? 'happy' : 'idle'
   const mm = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`
 
   return (
@@ -108,12 +111,12 @@ export function SendSprint({
         <Mascot mood={mood} size={64} />
         <div className="min-w-0 flex-1">
           <p className="text-xs font-semibold tracking-wider text-brand uppercase">Send it now</p>
-          <h2 className="truncate text-xl font-semibold tracking-tight">{company(task)}</h2>
+          <h2 className="line-clamp-2 text-xl font-semibold tracking-tight">{company(task)}</h2>
           <p className="text-sm text-muted-foreground">
             Pendy did the hard part. This takes about five minutes, and you can stop any time.
           </p>
         </div>
-        <Badge variant="secondary" className="rounded-full font-mono tabular-nums">
+        <Badge variant="secondary" className="rounded-full font-mono tabular-nums max-sm:hidden">
           <ClockIcon /> {left ? mm : 'take your time'}
         </Badge>
       </div>
@@ -166,7 +169,7 @@ export function SendSprint({
                 {task.check &&
                   (task.check.ok ? (
                     <Badge variant="secondary" className="rounded-full bg-success-soft text-success">
-                      <ShieldCheckIcon /> Checked against your resume
+                      <ShieldCheckIcon /> Facts checked
                     </Badge>
                   ) : (
                     <Badge variant="secondary" className="rounded-full bg-warn-soft text-destructive" title={task.check.summary}>
@@ -191,19 +194,22 @@ export function SendSprint({
                 </>
               )}
               <div className="flex flex-wrap gap-2">
-                <ReadAloud text={`${filled.subject}. ${filled.body}`.slice(0, 2400)} lang="en-IN" label="Hear it" />
-                {!editing && (
-                  <Button variant="ghost" size="sm" onClick={() => setEditing(true)}>
+                <ReadAloud text={`${filled.subject}. ${filled.body}`.slice(0, 2400)} lang={voiceFor(filled.body)} label="Hear it" />
+                {editing ? (
+                  <MicButton lang={voiceFor(body)} mode="dictate" label="Say what to add" onText={(t) => setBody((b) => `${b.trimEnd()}\n${t}`)} />
+                ) : (
+                  <Button variant="ghost" onClick={() => setEditing(true)}>
                     <PencilIcon /> Change a line
                   </Button>
                 )}
               </div>
+              {!editing && voiceFor(filled.body) !== lang && <InMyLanguage text={filled.body} lang={lang} />}
             </div>
           )}
 
           {step === 'send' && (
             <div className="space-y-4">
-              {msg?.channel === 'email' && (
+              {msg?.channel === 'email' && task.kind === 'application' && (
                 <p className="flex items-start gap-2 rounded-lg bg-accent px-3 py-2 text-sm text-accent-foreground">
                   <PaperclipIcon className="mt-0.5 size-4 shrink-0" />
                   Attach your resume PDF in the email before you press send. Email links can't attach files for you.
@@ -241,28 +247,6 @@ export function SendSprint({
               <p className="text-sm text-muted-foreground">Pendy never sends anything. You press send, then come back and tell it.</p>
             </div>
           )}
-
-          {step === 'confirm' && (
-            <div className="flex flex-col items-center gap-4 py-4 text-center">
-              <p className="text-lg font-semibold">Did it go?</p>
-              <div className="flex flex-wrap justify-center gap-2">
-                <Button
-                  size="lg"
-                  className="bg-success text-white hover:bg-success/90"
-                  onClick={() => {
-                    save()
-                    onSent()
-                  }}
-                >
-                  <CheckIcon /> Yes, I sent it
-                </Button>
-                <Button size="lg" variant="outline" onClick={() => setStuck('menu')}>
-                  Not yet
-                </Button>
-              </div>
-              <p className="text-sm text-muted-foreground">Once it's sent, Pendy plans a follow-up for a week later, so you don't have to remember.</p>
-            </div>
-          )}
         </div>
       )}
 
@@ -277,14 +261,61 @@ export function SendSprint({
               Back
             </Button>
           )}
-          {step !== 'confirm' && (
+          {step === 'send' ? (
+            <Button
+              className="bg-success text-white hover:bg-success/90"
+              onClick={() => {
+                save()
+                onSent()
+              }}
+            >
+              <CheckIcon /> Yes, I sent it
+            </Button>
+          ) : (
             <Button onClick={next} disabled={step === 'blanks' && unfilled.length > 0}>
-              {step === 'send' ? "I've sent it" : editing ? 'Save and go on' : 'Next'} <ArrowRightIcon />
+              {editing ? 'Save and go on' : 'Next'} <ArrowRightIcon />
             </Button>
           )}
         </div>
       )}
     </Modal>
+  )
+}
+
+/** The message may have to be in English. This lets the person check it in the language they think in. */
+function InMyLanguage({ text, lang }: { text: string; lang: string }) {
+  const [out, setOut] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const name = LANGS.find((l) => l.code === lang)?.native ?? lang
+
+  async function translate() {
+    setBusy(true)
+    setErr('')
+    try {
+      setOut((await postJSON<{ text: string }>('/api/translate', { text: text.slice(0, 3000), target: lang })).text)
+    } catch (e) {
+      setErr(errorText(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (!out)
+    return (
+      <>
+        <Button variant="outline" onClick={() => void translate()} disabled={busy}>
+          <LanguagesIcon /> {busy ? 'Translating…' : `Understand it in ${name}`}
+        </Button>
+        <ErrorNote message={err} />
+      </>
+    )
+  return (
+    <div className="space-y-2 rounded-xl bg-accent px-4 py-3 text-accent-foreground">
+      <p className="text-xs">{name}, only for you to read. The message stays as it is.</p>
+      <p className="max-h-60 overflow-auto text-[14px] leading-relaxed whitespace-pre-wrap">{out}</p>
+      <ReadAloud text={out.slice(0, 2400)} lang={lang} label="Hear it" />
+    </div>
   )
 }
 
@@ -324,10 +355,10 @@ function StuckPanel({
         <p className="font-semibold">It's better than you think, and it's honest.</p>
         <p>
           {task.check?.ok
-            ? 'A second model already checked every date, skill and fact in it against your resume and the post. It found nothing wrong.'
+            ? 'A second model already checked every date, number and name in it against what you gave it. It found nothing wrong.'
             : task.check
-              ? `A second model checked it against your resume and the post. It flagged: ${task.check.summary}`
-              : 'Every fact in it comes from your resume and the post. Pendy never adds skills you do not have.'}
+              ? `A second model checked it against what you gave it. It flagged: ${task.check.summary}`
+              : 'Every fact in it comes from what you gave it. Pendy never makes things up.'}
         </p>
         <p className="text-muted-foreground">A sent message can get a reply. A perfect one in drafts can't. If one line bothers you, change just that line.</p>
         <div className="flex gap-2">
@@ -343,7 +374,7 @@ function StuckPanel({
   return (
     <div className="space-y-3 rounded-xl border bg-card p-4 text-sm">
       <p className="font-semibold">Not sending is a guaranteed no.</p>
-      <p>Sending is the only way to a yes. The worst that happens is silence, and Pendy already plans the follow-up for that.</p>
+      <p>Sending is the only way to a yes. The worst that usually happens is silence.</p>
       <Button onClick={onBack}>Back to sending</Button>
     </div>
   )

@@ -35,24 +35,13 @@ export function readyToSend(t: Task): boolean {
   return !t.done && !t.sentAt && t.agent?.status === 'done' && (!!outgoing(t) || !!t.draft)
 }
 
-export type Stage = 'prep' | 'answer' | 'send' | 'sent' | 'followed'
-
-export function stage(t: Task, all: Task[]): Stage {
-  if (t.sentAt || t.done) {
-    const f = all.find((x) => x.followUpOf === t.id)
-    return f?.done ? 'followed' : 'sent'
-  }
-  if (t.agent?.status === 'asking') return 'answer'
-  if (readyToSend(t)) return 'send'
-  return 'prep'
-}
-
-/** How to name a ready task in a sentence: "your Acme application" or "the leave letter task". */
+/** How to name a ready task in a sentence: "your Acme application" or the task title. */
 export function whatReady(t: Task): string {
   return t.kind === 'application' ? `your ${company(t)} application` : `"${t.title}"`
 }
 
 export function company(t: Task): string {
+  if (t.kind !== 'application') return t.title
   const name = t.job?.company || t.title.replace(/^(apply|application)( to| for)?:?\s*/i, '')
   // Posts often shout the company name; "NIMBUS LEDGER" reads better as "Nimbus Ledger".
   return name === name.toUpperCase() && /[A-Z]{4}/.test(name) ? name.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase()) : name

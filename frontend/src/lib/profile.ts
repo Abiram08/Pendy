@@ -54,7 +54,9 @@ export function useProfile() {
 
 export const memoryLabel = (key: string) => key.replace(/[_-]+/g, ' ').replace(/^\w/, (c) => c.toUpperCase())
 
-/** What the agent and checker see about the student. */
+export const EMPTY_PROFILE: Profile = { resume: '', role: '', weakTopics: [] }
+
+/** What the agent and checker see about the person. */
 export function profileText(p: Profile | null): string {
   if (!p) return ''
   const memory = Object.entries(p.memory ?? {})
@@ -62,10 +64,10 @@ export function profileText(p: Profile | null): string {
     .map(([k, v]) => `- ${memoryLabel(k)}: ${v}`)
     .join('\n')
   return [
-    `Target role: ${p.role || 'not given'}`,
-    `Weak topics: ${p.weakTopics.join(', ') || 'not given'}`,
-    memory && `Details the student already gave Pendy (use these, do not ask again):\n${memory}`,
-    `RESUME:\n${p.resume}`,
+    p.role && `Target role: ${p.role}`,
+    p.weakTopics.length > 0 && `Weak topics: ${p.weakTopics.join(', ')}`,
+    memory && `Details they already gave Pendy (use these, do not ask again):\n${memory}`,
+    p.resume && `RESUME:\n${p.resume}`,
   ]
     .filter(Boolean)
     .join('\n\n')

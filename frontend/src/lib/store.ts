@@ -1,12 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { AgentState } from './agent'
 
-export interface Urgency {
-  level: number
-  label: string
-  confidence?: number | null
-}
-
 export interface Source {
   name: string
   text: string
@@ -34,11 +28,18 @@ export interface JobInfo {
   how_to_apply: string
   apply_to: string
   asks_for: string[]
+  /** The selection process as the post lists it. Older tasks may not have it. */
+  rounds?: string[]
+  key_dates?: { label: string; date: string }[]
 }
 
-export type TaskKind = 'application' | 'coding' | 'concept' | 'other'
+export type TaskKind = 'application' | 'coding' | 'concept' | 'mock' | 'other'
 
 export interface Task {
+  /** Whether Pendy can do it by itself, or only the person can. */
+  who?: 'pendy' | 'you'
+  /** The language the person said it in. Pendy answers in it. */
+  lang?: string
   id: string
   title: string
   due?: string
@@ -52,7 +53,6 @@ export interface Task {
   remindAt?: string
   /** The remindAt value that has already fired. */
   reminded?: string
-  urgency?: Urgency
   source?: Source
   firstStep?: string
   steps?: { step: string; why: string; next_steps: string[] }
@@ -71,9 +71,11 @@ export interface Task {
   concept?: { title: string; topic: string }
   /** When Pendy finished preparing it, so a ready-but-unsent application can be noticed. */
   readyAt?: number
+  /** When it was ticked off. */
+  doneAt?: number
   /** When the person said they sent it. */
   sentAt?: number
-  /** The task whose agent run added this one, so a redo can clear them. */
+  /** The job this prep item belongs to, so a redo can clear them. */
   parentId?: string
   /** The application this follow-up belongs to. */
   followUpOf?: string
@@ -120,6 +122,8 @@ export function useTasks() {
 
 export function usePref<T extends string>(key: string, initial: T) {
   const [value, setValue] = useState<T>(() => (localStorage.getItem(`pendy.${key}`) as T) ?? initial)
-  useEffect(() => localStorage.setItem(`pendy.${key}`, value), [key, value])
+  useEffect(() => {
+    localStorage.setItem(`pendy.${key}`, value)
+  }, [key, value])
   return [value, setValue] as const
 }

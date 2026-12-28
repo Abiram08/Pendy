@@ -21,14 +21,24 @@ export type AgentEvent =
       check?: { ok: boolean; summary: string; issues: { what: string; in_draft: string; expected: string }[] }
     }
   | { type: 'message'; channel: 'whatsapp' | 'email' | 'sms'; to: string; subject: string; body: string }
-  | { type: 'subtasks'; items: { title: string; due: string }[] }
-  | { type: 'reminder'; when: string; note: string }
   | { type: 'calc'; expression: string; result: string }
+  | { type: 'subtasks'; items: { title: string; due: string }[] }
+  | { type: 'prep'; items: PrepItem[] }
+  | { type: 'reminder'; when: string; note: string }
   | { type: 'translation'; target: string; text: string }
   | { type: 'done'; summary: string; next_step: string; audio?: string | null }
   | { type: 'state'; messages: unknown[]; docs_checked: number }
+  | { type: 'run'; id: string }
   | { type: 'tool'; name: string }
   | { type: 'error'; message: string }
+
+/** One day of a job's prep plan, as the agent wrote it. */
+export interface PrepItem {
+  date: string
+  title: string
+  kind: 'coding' | 'concept' | 'mock' | 'task'
+  topic: string
+}
 
 export interface PlanStep {
   step: string
@@ -41,9 +51,10 @@ const EVENT_TOOL: Partial<Record<AgentEvent['type'], string>> = {
   ask: 'ask_user',
   document: 'write_document',
   message: 'prepare_message',
-  subtasks: 'add_subtasks',
-  reminder: 'set_reminder',
   calc: 'calculate',
+  subtasks: 'add_subtasks',
+  prep: 'prep_plan',
+  reminder: 'set_reminder',
   translation: 'translate',
 }
 
@@ -73,19 +84,48 @@ export interface AgentState {
   questions?: AgentQuestion[]
   facts: Record<string, string>
   docsChecked: number
+  /** The server's run, and how many of its events are already in here, so a reopened page can catch up. */
+  runId?: string
+  seen?: number
 }
 
 export function newAgent(goal: string): AgentState {
   return { goal, status: 'idle', events: [], messages: [], facts: {}, docsChecked: 0 }
 }
 
-/** POSTs to the agent and calls onEvent for each streamed NDJSON line. */
-export async function streamAgent(body: object, onEvent: (e: AgentEvent) => void): Promise<void> {
-  const res = await fetch('/api/agent', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ today: todayISO(), ...body }),
-  })
+/** Folds one streamed event into the run. */
+export function reduceRun(r: AgentState, e: AgentEvent): AgentState {
+  if (e.type === 'run') return { ...r, runId: e.id, seen: 0 }
+  r = { ...r, seen: (r.seen ?? 0) + 1 }
+  switch (e.type) {
+    case 'thinking':
+    case 'tool':
+      return r
+    case 'state':
+      return { ...r, messages: e.messages, docsChecked: e.docs_checked }
+    case 'ask':
+      return { ...r, status: 'asking', pendingId: e.id, questions: e.questions, events: [...r.events, e] }
+    case 'done':
+      return { ...r, status: 'done', events: [...r.events, { ...e, audio: undefined }] }
+    case 'error':
+      return { ...r, status: 'error', events: [...r.events, e] }
+    default:
+      return { ...r, events: [...r.events, e] }
+  }
+}
+
+/** Thrown when the server no longer knows a run, so trying again is pointless. */
+export class RunGone extends Error {}
+
+/** Starts a run (a body), or picks one up from where this page stopped listening (an id). Calls onEvent for each line. */
+export async function streamAgent(from: object | { runId: string; after: number }, onEvent: (e: AgentEvent) => void): Promise<void> {
+  const res = await ('runId' in from
+    ? fetch(`/api/agent/${from.runId}?after=${(from as { after: number }).after}`)
+    : fetch('/api/agent', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ today: todayISO(), ...from }),
+      }))
   if (!res.ok || !res.body) {
     let message = `Pendy couldn't start (${res.status}).`
     try {
@@ -93,7 +133,7 @@ export async function streamAgent(body: object, onEvent: (e: AgentEvent) => void
     } catch {
       /* keep default */
     }
-    throw new Error(message)
+    throw res.status >= 400 && res.status < 500 ? new RunGone(message) : new Error(message)
   }
   const reader = res.body.getReader()
   const decoder = new TextDecoder()

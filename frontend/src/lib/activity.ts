@@ -19,7 +19,9 @@ export function useActivity() {
   })
   const [lastSeen] = useState(() => Number(localStorage.getItem(SEEN) ?? 0))
 
-  useEffect(() => localStorage.setItem(KEY, JSON.stringify(entries.slice(-100))), [entries])
+  useEffect(() => {
+    localStorage.setItem(KEY, JSON.stringify(entries.slice(-100)))
+  }, [entries])
 
   const log = useCallback((text: string) => setEntries((e) => [...e, { at: Date.now(), text }]), [])
   const markSeen = useCallback(() => localStorage.setItem(SEEN, String(Date.now())), [])
