@@ -47,6 +47,11 @@ export function stage(t: Task, all: Task[]): Stage {
   return 'prep'
 }
 
+/** How to name a ready task in a sentence: "your Acme application" or "the leave letter task". */
+export function whatReady(t: Task): string {
+  return t.kind === 'application' ? `your ${company(t)} application` : `"${t.title}"`
+}
+
 export function company(t: Task): string {
   const name = t.job?.company || t.title.replace(/^(apply|application)( to| for)?:?\s*/i, '')
   // Posts often shout the company name; "NIMBUS LEDGER" reads better as "Nimbus Ledger".

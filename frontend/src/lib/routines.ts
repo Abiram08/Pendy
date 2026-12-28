@@ -3,7 +3,7 @@ import { playBase64, postJSON, todayISO } from './api'
 import { daysUntil } from './dates'
 import { DEFAULT_ROUTINES, type Profile } from './profile'
 import type { Task } from './store'
-import { company, readyToSend } from './apply'
+import { readyToSend, whatReady } from './apply'
 import type { WinEntry } from './wins'
 
 const RAN = 'pendy.routines.ran'
@@ -73,7 +73,7 @@ export function useRoutines(deps: Deps) {
         if (t.remindAt && t.remindAt.slice(0, 10) === today) continue
         const when = nowHHMM() < '18:30' ? `${today}T19:00` : `${addDaysISO(today, 1)}T09:00`
         update(t.id, { remindAt: when })
-        note(`Your ${company(t)} application has been ready since ${t.readyAt > Date.now() - 48 * 3600000 ? 'yesterday' : 'a while'}. I booked a five-minute send slot at ${when.slice(11)}${when.startsWith(today) ? ' today' : ' tomorrow'}.`)
+        note(`${whatReady(t).replace(/^y/, 'Y')} has been ready since ${t.readyAt > Date.now() - 48 * 3600000 ? 'yesterday' : 'a while'}. I booked a five-minute send slot at ${when.slice(11)}${when.startsWith(today) ? ' today' : ' tomorrow'}.`)
       }
 
       const soon = open

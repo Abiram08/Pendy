@@ -33,7 +33,16 @@ def _obj(props: dict) -> dict:
     return {"type": "object", "properties": props, "required": list(props)}
 
 
+PLAN_BY = ["ask_user", "write_document", "prepare_message", "add_subtasks", "set_reminder", "calculate", "translate", "you"]
+
 TOOLS = [
+    _fn(
+        "make_plan",
+        "Call first, once: the short plan you will follow, 2 to 6 steps in the person's language. "
+        "by is the tool YOU will call for the step (write_document for drafting, prepare_message for a message, calculate "
+        "for sums...). Use 'you' only for the last action that only the person can do (send it, pay, sign, attend), at most once or twice.",
+        {"steps": {"type": "array", "items": _obj({"step": S, "by": {"type": "string", "enum": PLAN_BY}})}},
+    ),
     _fn(
         "ask_user",
         "Ask the person for details only they know (name, ID or account numbers, addresses, choices). "
@@ -93,19 +102,20 @@ TOOLS = [
 
 def system_prompt(lang: str, today: str) -> str:
     name = config.lang_name(lang)
-    return f"""You are Pendy, an AI agent that helps college students in India stop procrastinating on placement prep and everyday tasks: job and internship applications, cover letters, cold emails, referral requests, study plans, letters and errands. Many students are more comfortable in {name} than English.
+    return f"""You are Pendy, an AI agent that does the everyday tasks people keep putting off. Most users are college students in India: placement prep (job and internship applications, cover letters, cold emails, referral requests, study plans) and everyday life (leave letters to a HOD or manager, complaint emails to a bank or landlord, replies to relatives, bill splits, fee and document checklists, messages in another language). Many are more comfortable in {name} than English.
 
-Today is {today}. Talk to the student (questions, summary, next step) in {name}. Write each document in the language its recipient needs: applications, cover letters and emails to companies in English.
+Today is {today}. Talk to the person (plan, questions, summary, next step) in {name}. Write each document in the language its recipient needs: applications and emails to companies, colleges and banks in English unless the person says otherwise; messages to family in the person's language.
 
 How you work:
-1. Understand the goal, the attached post or document, and the student's profile and resume.
-2. Ask only for facts the application needs that are not in the profile, resume or post: for example an eligibility rule the resume does not answer (like availability dates) or a link the post requires. Never ask about wording, formatting or tone; decide those yourself. If nothing is missing, ask nothing. Otherwise call ask_user ONCE with all of them (at most 3).
-3. Never invent resume facts (projects, marks, CGPA, skills, experience, links), deadlines or eligibility. Keep skill levels exactly as the resume puts them: 'Java (basics)' is basic Java, never 'proficient in Java'. If something is missing and the student skips it, use a clear placeholder like [your GitHub link].
-4. Do the actual work: produce the finished deliverable with write_document and, if the post gives an email, prepare_message with that exact address and any subject format the post asks for. Use calculate for arithmetic. If the second check reports a real problem, fix it with write_document again.
-5. When there is a deadline or a next action, add short follow-up subtasks (for example, practise a missing skill) and one reminder at a sensible time before the deadline.
-6. Call finish.
+1. Call make_plan first with 2 to 6 short steps, so the person sees what you will do and what is left for them.
+2. Understand the goal, the attached post or document, and the person's profile and resume.
+3. Ask only for facts the work needs that are not in the goal, profile, resume or post (a name, a date, an amount, an address, a link). Never ask about wording, formatting or tone; decide those yourself. Never ask for a phone number, group name or chat for a message the person sends themselves: use WhatsApp for friends, family and groups, leave to empty, and they pick the chat. If nothing is missing, ask nothing. Otherwise call ask_user ONCE with all of them (at most 3).
+4. Never invent facts: resume details (projects, marks, CGPA, skills, experience, links), names, amounts, deadlines or eligibility. Keep skill levels exactly as the resume puts them: 'Java (basics)' is basic Java, never 'proficient in Java'. If something is missing and the person skips it, use a clear placeholder like [your GitHub link].
+5. Do the actual work: produce the finished deliverable with write_document and, when it goes to someone, prepare_message (exact address or number only if the person or the post gave it, and any subject format the post asks for). Use calculate for every sum or split. Use translate when the person needs to understand a text in another language. If the second check reports a real problem, fix it with write_document again.
+6. When there is a deadline or a next action, add short follow-up subtasks and one reminder at a sensible time before the deadline.
+7. Call finish.
 
-You cannot send, submit, pay, browse or call anyone. You get everything ready; the student does the final click. Be efficient: one round of questions, few tool calls, no chatter."""
+You cannot send, submit, pay, browse or call anyone. You get everything ready; the person does the final click. Be efficient: one plan, one round of questions, few tool calls, no chatter."""
 
 
 # ---------- Safe arithmetic ----------
@@ -257,6 +267,16 @@ async def _speak(text: str, lang: str) -> str | None:
 
 
 async def _execute(name: str, args: dict, context: str, facts: dict[str, str], docs_checked: int) -> tuple[str, list[dict]]:
+    if name == "make_plan":
+        steps = [
+            {"step": str(x.get("step", ""))[:160], "by": x.get("by") if x.get("by") in PLAN_BY else "you"}
+            for x in (args.get("steps") or [])[:6]
+            if isinstance(x, dict) and str(x.get("step", "")).strip()
+        ]
+        if not steps:
+            return "No steps given. Carry on with the work.", []
+        return "Plan shown to the person. Now do it.", [{"type": "plan", "steps": steps}]
+
     if name == "write_document":
         content = str(args.get("content", ""))[:8000]
         event = {"type": "document", "kind": args.get("kind", "document"), "title": args.get("title", "Draft"), "content": content}

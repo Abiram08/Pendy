@@ -1,5 +1,6 @@
 """What Pendy asks the models. Each function backs one visible feature."""
 
+import re
 from datetime import date, timedelta
 
 from . import config, sarvam
@@ -53,6 +54,115 @@ async def parse_task(text: str, today: str, lang: str) -> dict:
     if task.get("due", "") < today:  # a deadline in the past is a misread, not something they said
         task["due"] = ""
     return task
+
+
+DUMP_WHO = ["pendy", "you"]
+
+
+_WEEKDAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
+
+
+def _weekday_date(words: str, today: date) -> str:
+    """'by Friday' -> the coming Friday; 'tomorrow' -> tomorrow. Empty when the words name no such day."""
+    low = words.lower()
+    if "tomorrow" in low:
+        return (today + timedelta(1)).isoformat()
+    if re.search(r"\btoday\b|\btonight\b", low):
+        return today.isoformat()
+    for n, name in enumerate(_WEEKDAYS):
+        if re.search(rf"\b{name[:3]}(?:{name[3:]})?\b", low):
+            ahead = (n - today.weekday()) % 7
+            if ahead == 0 or "next" in low.split():
+                ahead = ahead or 7
+            return (today + timedelta(ahead)).isoformat()
+    return ""
+
+
+async def triage(text: str, today: str, now: str, lang: str) -> dict:
+    """Splits a brain dump into tasks and decides which ones the agent can do by itself."""
+    item = _obj(
+        {
+            "title": STR,
+            "deadline_words": STR,
+            "due": STR,
+            "tags": STR_LIST,
+            "who": {"type": "string", "enum": DUMP_WHO},
+            "goal": STR,
+            "first_step": STR,
+            "remind_at": STR,
+        }
+    )
+    schema = _obj({"items": {"type": "array", "items": item}, "summary": STR})
+    start = date.fromisoformat(today)
+    calendar = ", ".join(f"{d.strftime('%A')} {d.isoformat()}" for d in (start + timedelta(n) for n in range(14)))
+    out = await sarvam.chat(
+        [
+            {"role": "system", "content": STYLE},
+            {
+                "role": "user",
+                "content": (
+                    f"Today is {start.strftime('%A')} {today}, the time is {now}. The next 14 days: {calendar}.\n"
+                    "The person dumped everything they are putting off. Split it into separate tasks (at most 8), "
+                    "in the order they said them. For each:\n"
+                    "title: short imperative title in the language they used (max 10 words).\n"
+                    "deadline_words: the words they used for this task's deadline, in English (e.g. 'by Friday', 'on Monday', "
+                    "'by 5 January', 'tomorrow'), or empty if they gave none.\n"
+                    "due: deadline as YYYY-MM-DD only if they gave or implied one (look weekdays up above), else empty. Never guess.\n"
+                    "tags: 0-2 lowercase one-word English tags such as college, money, home, job, family.\n"
+                    "who: 'pendy' when an AI agent can do the real work by writing: an email, letter, application, message, "
+                    "reply, plan, checklist, bill split or translation that the person only has to check and send. "
+                    "'you' when it needs the person's body, money or presence: paying, calling, buying, going somewhere, "
+                    "studying, practising, cleaning, submitting in person.\n"
+                    "goal: for 'pendy', one clear instruction for the agent in English that keeps every detail they gave "
+                    "(names, amounts, dates, who it goes to). Add nothing they did not say. For 'you', empty.\n"
+                    f"first_step: for 'you', one tiny first action under 2 minutes, in {config.lang_name(lang)}. For 'pendy', empty.\n"
+                    "remind_at: for 'you', a sensible local time YYYY-MM-DDTHH:MM after now and before the deadline "
+                    "(daytime, 08:00-21:00), else empty. For 'pendy', empty.\n"
+                    f"summary: one warm sentence in {config.lang_name(lang)} on what Pendy will do and what is left for them.\n\n"
+                    f"They said: {text}"
+                ),
+            },
+        ],
+        schema=schema,
+        # With a schema the API skips reasoning; "low" only spent the token budget and cut the answer short.
+        reasoning="none",
+        temperature=0.2,
+        max_tokens=6000,
+    )
+    stamp = f"{today}T{now}"
+    items = []
+    for i in out.get("items", [])[:8]:
+        if not str(i.get("title", "")).strip():
+            continue
+        words = str(i.get("deadline_words", "")).strip()
+        due = i.get("due", "") if re.fullmatch(r"\d{4}-\d{2}-\d{2}", i.get("due", "") or "") and i["due"] >= today else ""
+        # No deadline words, no deadline; weekday maths is done here, exactly, not by the model.
+        due = (_weekday_date(words, start) or due) if words else ""
+        remind = i.get("remind_at", "") or ""
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}", remind) or remind <= stamp or (due and remind[:10] > due):
+            remind = ""
+        who = i.get("who") if i.get("who") in DUMP_WHO else "you"
+        if who == "you" and not remind:
+            # Every task left to the person gets a nudge: the evening before the deadline, else tomorrow evening.
+            day = date.fromisoformat(due) - timedelta(1) if due else start + timedelta(1)
+            remind = f"{max(day, start).isoformat()}T19:00"
+            if remind <= stamp:
+                remind = f"{(start + timedelta(1)).isoformat()}T09:00" if not due or due > today else ""
+        goal = str(i.get("goal", "")).strip()
+        if who == "pendy" and not goal:
+            goal = i["title"]
+        items.append(
+            {
+                "title": str(i["title"])[:200],
+                "due": due,
+                "tags": [str(t)[:20] for t in (i.get("tags") or [])[:2]],
+                "who": who,
+                "goal": goal[:1000] if who == "pendy" else "",
+                "first_step": str(i.get("first_step", ""))[:200] if who == "you" else "",
+                "remind_at": remind if who == "you" else "",
+            }
+        )
+    return {"items": items, "summary": str(out.get("summary", ""))[:400]}
 
 
 async def read_job(post: str, resume: str, role: str, today: str, lang: str) -> dict:

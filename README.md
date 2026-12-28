@@ -1,6 +1,6 @@
 # Pendy
 
-**A stop-procrastinating agent for students preparing for placements. Pendy does the setup work first, so you only have to start.**
+**A stop-procrastinating agent for students: the everyday tasks they keep putting off, and placement prep. Pendy does the work first, so you only have to check it and send it.**
 
 Built for the Sarvam Year-End Hackathon, track **Stop Procrastinating**: *"Build an agent that gets everyday tasks done for you."*
 
@@ -14,6 +14,16 @@ Placement season is a pile of tasks students keep delaying: the internship form,
 Pendy is not a job tracker and not a LeetCode app. It removes the setup, so starting takes one click.
 
 ## What Pendy does
+
+**Start here: brain dump.** Type or say everything you're putting off in one go, in any language. For example: *"leave letter to my HOD for 2 and 3 January, pay the hostel fee by Friday, split the Goa bill of 18,600 between four of us, reply to my landlord in Hindi about the tap, revise DBMS for Monday."* Pendy (Sarvam 105B):
+- splits it into separate tasks, with the deadline only when you said one (weekdays are calculated exactly in code, not guessed by the model);
+- marks each one **Pendy does it** (anything that is writing: letters, emails, replies, bill splits, plans, translations) or **needs you** (paying, studying, going somewhere);
+- for its own tasks, starts the agent straight away, one after another, while you watch them tick off: the bill split comes back as ₹4,650 each with a WhatsApp message ready, the landlord reply in Hindi, the leave letter drafted and checked;
+- for yours, gives a tiny first step and a spoken reminder the evening before the deadline.
+
+If a task needs something only you know (your name, a flat number), the agent stops and asks instead of making it up, and the task shows "Pendy needs you".
+
+**The agent shows its plan.** Every run starts with a short plan. Each of Pendy's steps is ticked off only when it has really done it (written the draft, done the sum, prepared the message), and the steps that are yours wait with "Your turn".
 
 **1. Set up once.** Add your resume (paste it or upload the PDF), target role and the topics you keep avoiding. It stays in your browser.
 

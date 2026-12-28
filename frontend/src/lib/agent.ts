@@ -10,6 +10,7 @@ export interface AgentQuestion {
 export type AgentEvent =
   | { type: 'thinking' }
   | { type: 'say'; text: string }
+  | { type: 'plan'; steps: PlanStep[] }
   | { type: 'ask'; id: string; questions: AgentQuestion[] }
   | { type: 'answered'; pairs: [string, string][] }
   | {
@@ -28,6 +29,40 @@ export type AgentEvent =
   | { type: 'state'; messages: unknown[]; docs_checked: number }
   | { type: 'tool'; name: string }
   | { type: 'error'; message: string }
+
+export interface PlanStep {
+  step: string
+  /** The tool that does the step, or 'you' for what only the person can do. */
+  by: string
+}
+
+/** Which plan tool each kind of event shows was used. */
+const EVENT_TOOL: Partial<Record<AgentEvent['type'], string>> = {
+  ask: 'ask_user',
+  document: 'write_document',
+  message: 'prepare_message',
+  subtasks: 'add_subtasks',
+  reminder: 'set_reminder',
+  calc: 'calculate',
+  translation: 'translate',
+}
+
+/** The latest plan, each step marked done once the agent has really used its tool. */
+export function planProgress(events: AgentEvent[]): { step: string; by: string; done: boolean }[] {
+  const at = events.findLastIndex((e) => e.type === 'plan')
+  if (at < 0) return []
+  const plan = events[at] as Extract<AgentEvent, { type: 'plan' }>
+  const used: Record<string, number> = {}
+  for (const e of events.slice(at + 1)) {
+    const tool = EVENT_TOOL[e.type]
+    if (tool) used[tool] = (used[tool] ?? 0) + 1
+  }
+  return plan.steps.map((s) => {
+    const done = s.by !== 'you' && (used[s.by] ?? 0) > 0
+    if (done) used[s.by]--
+    return { ...s, done }
+  })
+}
 
 export interface AgentState {
   goal: string

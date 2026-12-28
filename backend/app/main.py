@@ -47,6 +47,11 @@ class TextIn(Base):
     text: str = Field(max_length=4000)
 
 
+class DumpIn(Base):
+    text: str = Field(min_length=3, max_length=3000)
+    now: str = Field(default="09:00", pattern=r"^\d{2}:\d{2}$")
+
+
 class TaskIn(Base):
     title: str = Field(max_length=300)
     due: str = ""
@@ -136,6 +141,12 @@ async def task_parse(body: TextIn):
     task = await brain.parse_task(body.text, body.today, lang)
     task["urgency"] = await brain.urgency(task["title"], task["due"], body.today, body.text)
     return task
+
+
+@app.post("/api/dump", dependencies=[Depends(limit("ai"))])
+async def dump(body: DumpIn):
+    """Brain dump: one messy list in, separate tasks out, each marked for Pendy or for the person."""
+    return await brain.triage(body.text, body.today, body.now, _lang(body.lang))
 
 
 async def _document_text(file: UploadFile) -> str:

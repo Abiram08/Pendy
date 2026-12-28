@@ -2,6 +2,8 @@ import {
   BellRingIcon,
   CalculatorIcon,
   CheckCircle2Icon,
+  CircleIcon,
+  ListChecksIcon,
   ChevronDownIcon,
   FileTextIcon,
   LanguagesIcon,
@@ -12,6 +14,7 @@ import {
   SendIcon,
   ShieldAlertIcon,
   ShieldCheckIcon,
+  UserIcon,
   type LucideIcon,
 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
@@ -25,7 +28,8 @@ import { Button } from '@/components/ui/button'
 import { CollapsibleTrigger } from '@/components/ui/collapsible'
 import { Input } from '@/components/ui/input'
 import { playBase64 } from '../lib/api'
-import { messageLink, newAgent, streamAgent, type AgentEvent, type AgentState } from '../lib/agent'
+import { messageLink, newAgent, planProgress, streamAgent, type AgentEvent, type AgentState } from '../lib/agent'
+import { agentContext, applyEffects } from '../lib/runner'
 import { friendlyDate, friendlyDateTime } from '../lib/dates'
 import { langName } from '../lib/langs'
 import type { Task } from '../lib/store'
@@ -51,12 +55,9 @@ interface Props {
   onClose: () => void
 }
 
-function context(task: Task): string {
-  return task.source ? `${task.source.summary}\n\n${task.source.text}` : ''
-}
-
 /** What Pendy is doing right now, from the tool it just started. */
 const WORKING: Record<string, string> = {
+  make_plan: 'Making a plan…',
   write_document: 'Writing the draft and having a second model check it…',
   prepare_message: 'Preparing the message for you to send…',
   add_subtasks: 'Adding follow-up tasks…',
@@ -66,7 +67,10 @@ const WORKING: Record<string, string> = {
 }
 
 export function AgentRun({ task, lang, profile, onUpdate, onAddTasks, onClearAdded, onSend, onStart, onRemember, onFinished, onDone, onClose }: Props) {
-  const [run, setRun] = useState<AgentState>(() => task.agent ?? newAgent(task.agentGoal ?? task.title))
+  // A run saved as still working was cut off (the page closed mid-run): offer to try again.
+  const [run, setRun] = useState<AgentState>(() =>
+    task.agent ? (task.agent.status === 'running' ? { ...task.agent, status: 'error' } : task.agent) : newAgent(task.agentGoal ?? task.title),
+  )
   const [working, setWorking] = useState('')
   const [answers, setAnswers] = useState<Record<string, string>>({})
   const runRef = useRef(run)
@@ -86,24 +90,15 @@ export function AgentRun({ task, lang, profile, onUpdate, onAddTasks, onClearAdd
       if (e.type === 'thinking') return setWorking('Pendy is thinking…')
       if (e.type === 'tool') return setWorking(WORKING[e.name] ?? 'Working…')
       setWorking('')
+      applyEffects(e, task, { onUpdate, onAddTasks, onFinished })
       switch (e.type) {
         case 'state':
           setRun((r) => ({ ...r, messages: e.messages, docsChecked: e.docs_checked }))
           return
         case 'ask':
           return push(e, { status: 'asking', pendingId: e.id, questions: e.questions })
-        case 'document':
-          onUpdate({ draft: { subject: e.title, body: e.content }, check: e.check })
-          return push(e)
-        case 'subtasks':
-          onAddTasks(e.items.map((i) => ({ title: i.title, due: i.due || undefined, tags: ['pendy'] })))
-          return push(e)
-        case 'reminder':
-          onAddTasks([{ title: e.note || task.title, due: e.when.slice(0, 10), remindAt: e.when, tags: ['reminder'] }])
-          return push(e)
         case 'done':
           if (e.audio) playBase64(e.audio)
-          onFinished(e.summary)
           return push({ ...e, audio: undefined }, { status: 'done' })
         case 'error':
           return push(e, { status: 'error' })
@@ -124,7 +119,7 @@ export function AgentRun({ task, lang, profile, onUpdate, onAddTasks, onClearAdd
         await streamAgent(
           {
             goal: r.goal,
-            context: context(task),
+            context: agentContext(task),
             profile,
             due: task.due ?? '',
             lang,
@@ -166,6 +161,7 @@ export function AgentRun({ task, lang, profile, onUpdate, onAddTasks, onClearAdd
   }
 
   const busy = run.status === 'running'
+  const lastPlan = run.events.findLastIndex((e) => e.type === 'plan')
   const canSend = run.events.some((e) => e.type === 'message') || (task.kind === 'application' && !!task.draft)
   const lastAsk = run.status === 'asking' ? run.questions : undefined
   const status =
@@ -192,9 +188,13 @@ export function AgentRun({ task, lang, profile, onUpdate, onAddTasks, onClearAdd
               {task.job ? 'Checked the deadline, who can apply and the skills it asks for against your resume.' : task.source.summary}
             </Step>
           )}
-          {run.events.map((e, i) => (
-            <Event key={i} e={e} lang={lang} />
-          ))}
+          {run.events.map((e, i) =>
+            e.type === 'plan' ? (
+              i === lastPlan && <PlanCard key={i} events={run.events} finished={run.status === 'done'} />
+            ) : (
+              <Event key={i} e={e} lang={lang} />
+            ),
+          )}
           {working && <Shimmer className="px-1 text-sm">{working}</Shimmer>}
         </ConversationContent>
         <ConversationScrollButton />
@@ -293,6 +293,44 @@ export function AgentRun({ task, lang, profile, onUpdate, onAddTasks, onClearAdd
         </div>
       )}
     </Modal>
+  )
+}
+
+/** The agent's plan as a checklist: its own steps tick off as it really does them; yours wait for you. */
+function PlanCard({ events, finished }: { events: AgentEvent[]; finished: boolean }) {
+  const steps = planProgress(events)
+  const mine = steps.filter((s) => s.by !== 'you')
+  return (
+    <div className="rounded-lg border bg-background p-3">
+      <p className="mb-2 flex items-center gap-2 text-sm font-medium">
+        <ListChecksIcon className="size-4 text-brand" /> The plan
+        <span className="ml-auto text-xs font-normal text-muted-foreground">
+          Pendy: {mine.filter((s) => s.done).length}/{mine.length} done
+        </span>
+      </p>
+      <ol className="space-y-1.5 text-sm">
+        {steps.map((s, i) => (
+          <li key={i} className="flex items-start gap-2">
+            {s.by === 'you' ? (
+              <UserIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+            ) : s.done ? (
+              <CheckCircle2Icon className="mt-0.5 size-4 shrink-0 text-success" />
+            ) : (
+              <CircleIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+            )}
+            <span className={s.done ? 'text-muted-foreground' : ''}>{s.step}</span>
+            {s.by === 'you' && (
+              <Badge
+                variant="secondary"
+                className={finished ? 'ml-auto shrink-0 rounded-full bg-accent text-accent-foreground' : 'ml-auto shrink-0 rounded-full'}
+              >
+                {finished ? 'Your turn' : 'You'}
+              </Badge>
+            )}
+          </li>
+        ))}
+      </ol>
+    </div>
   )
 }
 

@@ -1,4 +1,4 @@
-import { BriefcaseIcon, CalendarIcon, ClockIcon, FileTextIcon, LockIcon, MicIcon, PlayIcon, SendIcon, SparklesIcon, UnlockIcon, UserIcon } from 'lucide-react'
+import { BrainIcon, BriefcaseIcon, CalendarIcon, ClockIcon, FileTextIcon, LockIcon, MicIcon, PlayIcon, SendIcon, SparklesIcon, UnlockIcon, UserIcon } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Suggestion } from '@/components/ai-elements/suggestion'
 import { Badge } from '@/components/ui/badge'
@@ -8,9 +8,11 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { cn } from '@/lib/utils'
 import { AgentRun } from './components/AgentRun'
+import { BrainDump, type DumpItem } from './components/BrainDump'
+import { runInBackground } from './lib/runner'
 import { ApplicationsCard } from './components/ApplicationsCard'
 import { SendSprint } from './components/SendSprint'
-import { company, outgoing, readyToSend } from './lib/apply'
+import { company, outgoing, readyToSend, whatReady } from './lib/apply'
 import { CommandPalette, type Command } from './components/CommandPalette'
 import { DubDialog } from './components/DubDialog'
 import { LaterModal, type Reason } from './components/LaterModal'
@@ -76,9 +78,9 @@ function group(t: Task): string {
 }
 
 const EXAMPLES = [
+  'Write a leave letter to my HOD for 2 and 3 January for my cousin\'s wedding',
+  'Split a 2,400 rupee dinner bill between 3 friends and write the WhatsApp message',
   'Write a cold email to a senior at Zoho asking for a referral',
-  'Make a 7-day plan to revise graphs before my coding test on 10 January',
-  'Write a follow-up email for the internship I applied to last week',
 ]
 
 const GROUP_ORDER = ['Overdue', 'Today', 'This week', 'Later on', 'Anytime', 'Done']
@@ -90,6 +92,9 @@ export default function App() {
   const [text, setText] = useState('')
   const [selected, setSelected] = useState<string | null>(null)
   const [agentFor, setAgentFor] = useState<string | null>(null)
+  const [dump, setDump] = useState(false)
+  /** Tasks the agent is working on in the background, with no window open. */
+  const [working, setWorking] = useState<Set<string>>(new Set())
   const [sprintFor, setSprintFor] = useState<string | null>(null)
   const [conceptFor, setConceptFor] = useState<string | null>(null)
   const [mock, setMock] = useState(false)
@@ -240,6 +245,11 @@ export default function App() {
     const who = company(t)
     const role = t.job?.role ? `${t.job.role} ` : ''
     update(t.id, { sentAt: Date.now() })
+    setSprintFor(null)
+    if (t.kind !== 'application') {
+      activity.log(`You sent ${whatReady(t)}. One less thing on your mind.`)
+      return finish(t)
+    }
     add(
       newTask({
         title: `Follow up: ${who}`,
@@ -277,6 +287,58 @@ export default function App() {
     else setEditProfile(true)
   }
 
+  function openAgent(id: string) {
+    if (working.has(id)) flash('Pendy is still working on that one. It will show up as ready in a moment.')
+    else setAgentFor(id)
+  }
+
+  /** Brain dump: add every task, then let the agent work through its own ones, one after another. */
+  async function commitDump(items: DumpItem[]) {
+    setDump(false)
+    const made = items.map((i) =>
+      newTask(
+        i.who === 'pendy'
+          ? { title: i.title, due: i.due || undefined, tags: i.tags, agentGoal: i.goal }
+          : { title: i.title, due: i.due || undefined, tags: i.tags, firstStep: i.first_step || undefined, remindAt: i.remind_at || undefined },
+      ),
+    )
+    made.forEach(add)
+    if (made.some((t) => t.remindAt)) askToNotify()
+    const mine = made.filter((t) => t.agentGoal)
+    activity.log(
+      `Sorted your brain dump into ${made.length} task${made.length > 1 ? 's' : ''}.` +
+        (mine.length ? ` Working on the ${mine.length} I can do myself.` : ' Each one has a first step.'),
+    )
+    if (!mine.length) return flash('Added. Each one has a tiny first step.')
+    flash(`Pendy is on it: ${mine.length} task${mine.length > 1 ? 's' : ''}. Watch them tick off.`)
+    setWorking(new Set(mine.map((t) => t.id)))
+    let ready = 0
+    let asking = 0
+    for (const t of mine) {
+      wins.award('start', t)
+      const run = await runInBackground(t, lang, profileText(profile), {
+        onUpdate: (p) => update(t.id, p),
+        onAddTasks: (extra) => addMany(extra.map((x) => ({ ...x, parentId: t.id }))),
+        onFinished: () => {
+          update(t.id, { readyAt: Date.now() })
+          activity.log(`Prepared "${t.title}" on my own. It's ready for you to check and send.`)
+        },
+      })
+      if (run.status === 'done') ready++
+      if (run.status === 'asking') asking++
+      setWorking((w) => {
+        const n = new Set(w)
+        n.delete(t.id)
+        return n
+      })
+      if (run.status === 'error') break
+    }
+    flash(
+      [ready && `${ready} ready for you to check`, asking && `${asking} need${asking === 1 ? 's' : ''} one answer from you`].filter(Boolean).join(', ') ||
+        'Pendy stopped. Open a task to try again.',
+    )
+  }
+
   function addMany(items: Partial<Task>[]) {
     for (const item of items) if (item.title) add(newTask({ ...item, title: item.title }))
     if (items.some((i) => i.remindAt)) askToNotify()
@@ -304,7 +366,8 @@ export default function App() {
 
   const commands: Command[] = [
     { id: 'new', label: 'New task, or tell Pendy what to do', hint: 'N', run: () => input.current?.focus() },
-    ...(current && !current.done ? [{ id: 'agent', label: `Let Pendy do it (${current.title})`, hint: 'D', run: () => setAgentFor(current.id) }] : []),
+    { id: 'dump', label: 'Brain dump: tell Pendy everything you are putting off', hint: 'B', run: () => setDump(true) },
+    ...(current && !current.done ? [{ id: 'agent', label: `Let Pendy do it (${current.title})`, hint: 'D', run: () => openAgent(current.id) }] : []),
     { id: 'scan', label: 'Add a job or internship post', hint: 'S', run: () => openJob() },
     { id: 'profile', label: 'Edit my profile (resume, role, weak topics)', run: () => setEditProfile(true) },
     { id: 'mock', label: 'Practice a voice mock question', hint: 'M', run: () => openMock() },
@@ -329,11 +392,11 @@ export default function App() {
         return
       }
       if (e.key === 'Escape') {
-        if (palette || later || scan || dub || celebrate || agentFor || sprintFor || editProfile || conceptFor || mock) return
+        if (palette || later || scan || dub || celebrate || agentFor || sprintFor || editProfile || conceptFor || mock || dump) return
         setSelected(null)
         return
       }
-      if (typing || palette || later || scan || dub || celebrate || agentFor || sprintFor || editProfile || conceptFor || mock || e.ctrlKey || e.metaKey || e.altKey) return
+      if (typing || palette || later || scan || dub || celebrate || agentFor || sprintFor || editProfile || conceptFor || mock || dump || e.ctrlKey || e.metaKey || e.altKey) return
       const k = e.key.toLowerCase()
       const idx = visible.findIndex((t) => t.id === selected)
       if (e.key === '/') {
@@ -343,11 +406,12 @@ export default function App() {
         e.preventDefault()
         input.current?.focus()
       } else if (k === 's') openJob()
+      else if (k === 'b') setDump(true)
       else if (k === 'm') openMock()
       else if (k === 'j' || e.key === 'ArrowDown') setSelected(visible[Math.min(idx + 1, visible.length - 1)]?.id ?? null)
       else if (k === 'k' || e.key === 'ArrowUp') setSelected(visible[Math.max(idx - 1, 0)]?.id ?? null)
       else if (k === 'l' && current && !current.done) setLater({ id: current.id })
-      else if (k === 'd' && current && !current.done) setAgentFor(current.id)
+      else if (k === 'd' && current && !current.done) openAgent(current.id)
       else if (k === 'x' && current) toggle(current)
     }
     window.addEventListener('keydown', onKey)
@@ -363,12 +427,21 @@ export default function App() {
           <Mascot still size={30} title="Pendy logo" />
           Pendy
         </div>
-        <p className="-mt-2 mb-1 text-sm text-muted-foreground">Your placement-prep agent. It does the setup; you just start.</p>
+        <p className="-mt-2 mb-1 text-sm text-muted-foreground">Your stop-procrastinating agent. It does the work; you just check and send.</p>
         <div className="buddy">
           <Mascot mood={mood} size={64} />
           {readyApp && !celebrate ? (
             <button type="button" className="bubble text-left hover:border-brand" onClick={() => setSprintFor(readyApp.id)}>
-              Your <b>{company(readyApp)}</b> application is ready. Five minutes to send it?{' '}
+              {readyApp.kind === 'application' ? (
+                <>
+                  Your <b>{company(readyApp)}</b> application is ready.
+                </>
+              ) : (
+                <>
+                  <b>{readyApp.title}</b> is ready.
+                </>
+              )}{' '}
+              Five minutes to send it?{' '}
               <span className="font-semibold text-brand">Let's go →</span>
             </button>
           ) : (
@@ -393,7 +466,10 @@ export default function App() {
           ))}
         </ul>
         <div className="flex flex-col gap-2">
-          <Button onClick={openJob}>
+          <Button onClick={() => setDump(true)}>
+            <BrainIcon /> Brain dump
+          </Button>
+          <Button variant="outline" onClick={openJob}>
             <BriefcaseIcon /> Add a job post
           </Button>
           <Button variant="outline" onClick={openMock}>
@@ -459,7 +535,7 @@ export default function App() {
           </Card>
         )}
         {(view === 'focus' || view === 'today') && (
-          <ApplicationsCard tasks={tasks} onAgent={(t) => setAgentFor(t.id)} onSend={(t) => setSprintFor(t.id)} />
+          <ApplicationsCard tasks={tasks} onAgent={(t) => openAgent(t.id)} onSend={(t) => setSprintFor(t.id)} />
         )}
         {profile && (view === 'focus' || view === 'today') && (
           <TodayCard
@@ -469,7 +545,7 @@ export default function App() {
             onAdd={add}
             onOpen={(t) => setSelected(t.id)}
             onToggle={toggle}
-            onAgent={(t) => setAgentFor(t.id)}
+            onAgent={(t) => openAgent(t.id)}
             onSend={(t) => setSprintFor(t.id)}
             onConcept={(t) => setConceptFor(t.id)}
           />
@@ -544,11 +620,14 @@ export default function App() {
         {tasks.length === 0 && (
           <Card className="border-dashed text-center">
             <CardContent className="flex flex-col items-center gap-4 py-4">
-            <h2 className="text-xl font-semibold">What placement task have you been putting off?</h2>
+            <h2 className="text-xl font-semibold">What have you been putting off?</h2>
             <p className="max-w-md text-muted-foreground">
-              Drop in a job post and Pendy checks your eligibility, spots missing skills and drafts the application.
-              Or tell it any task. It asks only what it needs, in your language, and you make the final click.
+              Tell Pendy everything at once and it sorts it out: it does the letters, emails, bill splits and applications itself,
+              and gives the rest a tiny first step and a reminder. It asks only what it needs, in your language, and you make the final click.
             </p>
+            <Button size="lg" onClick={() => setDump(true)}>
+              <BrainIcon /> Brain dump everything
+            </Button>
             <div className="flex flex-col items-center gap-2">
               {EXAMPLES.map((ex) => (
                 <Suggestion key={ex} suggestion={ex} className="h-auto py-1.5 whitespace-normal" onClick={(v) => addFromLine(v, true)}>
@@ -556,7 +635,7 @@ export default function App() {
                 </Suggestion>
               ))}
             </div>
-            <Button onClick={openJob}>
+            <Button variant="outline" onClick={openJob}>
               <BriefcaseIcon /> Drop in a job post and let Pendy draft the application
             </Button>
             </CardContent>
@@ -601,6 +680,7 @@ export default function App() {
                           <FileTextIcon className="size-3" /> scanned
                         </span>
                       )}
+                      {working.has(t.id) && <Spinner label="Pendy is working on it" />}
                       {t.agent?.status === 'done' && <span className="font-semibold text-accent-foreground">✨ Pendy did the work</span>}
                       {t.agent?.status === 'asking' && <span className="font-semibold text-accent-foreground">✨ Pendy needs you</span>}
                       {t.draft && !t.agent && <span>✎ draft</span>}
@@ -623,7 +703,7 @@ export default function App() {
                           <SendIcon /> Send it
                         </Button>
                       ) : (
-                        <Button size="sm" onClick={() => setAgentFor(t.id)} title="Let Pendy do it (D)">
+                        <Button size="sm" disabled={working.has(t.id)} onClick={() => openAgent(t.id)} title="Let Pendy do it (D)">
                           <SparklesIcon /> {t.agent ? 'Open' : 'Do it'}
                         </Button>
                       )}
@@ -651,7 +731,7 @@ export default function App() {
             update(current.id, p)
           }}
           onLater={(start) => setLater({ id: current.id, start })}
-          onAgent={() => setAgentFor(current.id)}
+          onAgent={() => openAgent(current.id)}
           onConcept={() => setConceptFor(current.id)}
           onToggle={() => toggle(current)}
           onDelete={() => {
@@ -679,7 +759,7 @@ export default function App() {
           }}
           onAgent={() => {
             setLater(null)
-            setAgentFor(laterTask.id)
+            openAgent(laterTask.id)
           }}
         />
       )}
@@ -780,6 +860,7 @@ export default function App() {
           onClose={() => setSprintFor(null)}
         />
       )}
+      {dump && <BrainDump lang={lang} onClose={() => setDump(false)} onCommit={(items) => void commitDump(items)} />}
       {celebrate && <Celebrate entry={celebrate.entry} reward={celebrate.reward} wins={wins} onClose={() => setCelebrate(null)} />}
       {dub && <DubDialog lang={lang} onClose={() => setDub(false)} />}
       {palette && <CommandPalette commands={commands} onClose={() => setPalette(false)} />}

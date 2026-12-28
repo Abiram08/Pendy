@@ -329,7 +329,7 @@ function StuckPanel({
               ? `A second model checked it against your resume and the post. It flagged: ${task.check.summary}`
               : 'Every fact in it comes from your resume and the post. Pendy never adds skills you do not have.'}
         </p>
-        <p className="text-muted-foreground">A sent application can get a reply. A perfect one in drafts can't. If one line bothers you, change just that line.</p>
+        <p className="text-muted-foreground">A sent message can get a reply. A perfect one in drafts can't. If one line bothers you, change just that line.</p>
         <div className="flex gap-2">
           <Button onClick={onEdit}>
             <PencilIcon /> Change one line
