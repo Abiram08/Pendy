@@ -1,6 +1,6 @@
 # Architecture
 
-![Six steps, from saying a task to sending it, with the eight Sarvam products under them](architecture.png)
+![High-level design: nine numbered steps through the web app, the server and eight Sarvam products](architecture.png)
 
 ## The big picture
 
