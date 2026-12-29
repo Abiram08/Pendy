@@ -34,9 +34,9 @@ export function laneOf(t: Task, status: Status): Lane {
   return isPendys(t) ? 'pendy' : 'you'
 }
 
-/** Nearest deadline first, then the ones put off most often. */
+/** Important first, then the nearest deadline, then the ones put off most often. */
 export function byUrgency(a: Task, b: Task): number {
-  return (a.due || '9999').localeCompare(b.due || '9999') || b.laterCount - a.laterCount || a.createdAt - b.createdAt
+  return Number(!!b.star) - Number(!!a.star) || (a.due || '9999').localeCompare(b.due || '9999') || b.laterCount - a.laterCount || a.createdAt - b.createdAt
 }
 
 /** Turns the agent's prep plan into tasks under the job. Coding days link to a real practice problem. */

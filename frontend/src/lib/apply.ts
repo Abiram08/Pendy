@@ -40,9 +40,13 @@ export function whatReady(t: Task): string {
   return t.kind === 'application' ? `your ${company(t)} application` : `"${t.title}"`
 }
 
+/** Posts often shout the company name; "NIMBUS LEDGER" reads better as "Nimbus Ledger". Short ones like "TCS" stay. */
+export function unshout(name: string): string {
+  return name === name.toUpperCase() && /[A-Z]{4}/.test(name) ? name.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase()) : name
+}
+
 export function company(t: Task): string {
   if (t.kind !== 'application') return t.title
   const name = t.job?.company || t.title.replace(/^(apply|application)( to| for)?:?\s*/i, '')
-  // Posts often shout the company name; "NIMBUS LEDGER" reads better as "Nimbus Ledger".
-  return name === name.toUpperCase() && /[A-Z]{4}/.test(name) ? name.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase()) : name
+  return unshout(name)
 }

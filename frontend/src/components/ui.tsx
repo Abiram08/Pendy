@@ -130,11 +130,14 @@ export function Modal({
   children,
   onClose,
   wide = false,
+  calm = false,
   label,
 }: {
   children: React.ReactNode
   onClose: () => void
   wide?: boolean
+  /** Opens without jumping into the first field, so a phone doesn't raise its keyboard. */
+  calm?: boolean
   label: string
 }) {
   // Stays mounted just long enough to leave the way it came in.
@@ -150,6 +153,11 @@ export function Modal({
     >
       <DialogContent
         aria-describedby={undefined}
+        onOpenAutoFocus={(e) => {
+          if (!calm) return
+          e.preventDefault()
+          ;(e.currentTarget as HTMLElement).focus()
+        }}
         className={cn('max-h-[92dvh] overflow-x-hidden overflow-y-auto p-4 pt-8 sm:p-7 [&>*]:min-w-0', wide ? 'sm:max-w-3xl' : 'sm:max-w-xl')}
       >
         <DialogTitle className="sr-only">{label}</DialogTitle>

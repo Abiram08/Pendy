@@ -4,7 +4,8 @@ import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
 import { audioName, postForm, postJSON } from '../lib/api'
-import { newTask, type Task } from '../lib/store'
+import { newTask, type Repeat, type Task } from '../lib/store'
+import { plainTasks } from '../lib/todo'
 import { useRecorder } from '../lib/useRecorder'
 import { Mascot } from './Mascot'
 import { ErrorNote, errorText } from './ui'
@@ -17,6 +18,7 @@ interface DumpItem {
   goal: string
   first_step: string
   remind_at: string
+  repeat: Repeat | ''
 }
 
 export interface Captured {
@@ -58,6 +60,7 @@ export function Capture({
   setText,
   onTasks,
   onJob,
+  onSample,
 }: {
   lang: string
   text: string
@@ -66,6 +69,8 @@ export function Capture({
   small: boolean
   onTasks: (c: Captured) => void
   onJob: (post: string) => void
+  /** The placement demo, with a made-up student and company. */
+  onSample: () => void
 }) {
   const [file, setFile] = useState<{ name: string; text: string } | null>(null)
   const [busy, setBusy] = useState('')
@@ -104,6 +109,7 @@ export function Capture({
             agentGoal: i.goal || undefined,
             firstStep: i.first_step || undefined,
             remindAt: i.remind_at || undefined,
+            repeat: i.repeat || undefined,
             source,
           }),
         ),
@@ -116,6 +122,13 @@ export function Capture({
     } finally {
       setBusy('')
     }
+  }
+
+  /** A plain list still works: no AI, no credits, no waiting. */
+  function justAdd() {
+    onTasks({ summary: '', tasks: plainTasks(text) })
+    setText('')
+    setErr('')
   }
 
   /** Tap, talk, tap: the words go straight to sorting, with nothing else to press. */
@@ -254,6 +267,11 @@ export function Capture({
           <span className="min-w-0 flex-1 truncate text-right text-sm text-muted-foreground" role="status">
             {busy || (rec.recording ? `${28 - rec.seconds}s left. Tap when you're done.` : '')}
           </span>
+          {text.trim().length > 1 && !file && !rec.recording && !busy && (
+            <Button type="button" variant="ghost" size="sm" className="rounded-full text-muted-foreground" onClick={justAdd} title="Adds each line as a task, without AI">
+              Just add it
+            </Button>
+          )}
           {ready && !rec.recording && !busy && (
             <Button type="submit" size="icon-lg" className="rounded-full" aria-label="Sort it out">
               <ArrowUpIcon />
@@ -283,6 +301,9 @@ export function Capture({
               {x.label}
             </Button>
           ))}
+          <Button type="button" size="sm" variant="outline" className="rounded-full" onClick={onSample}>
+            A placement drive
+          </Button>
         </p>
       )}
     </section>

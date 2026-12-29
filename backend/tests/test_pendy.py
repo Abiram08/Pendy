@@ -377,6 +377,45 @@ def test_a_deadline_stays_with_its_own_task(monkeypatch):
     assert out["items"][1]["title"] == "Call home"
 
 
+@pytest.mark.parametrize(
+    ("said", "expected"),
+    [
+        ("Water the tulsi daily", "day"), ("every Sunday", "week"), ("each weekday", "weekday"), ("monthly rent", "month"),
+        ("தினமும் செடிக்கு தண்ணி", "day"), ("ஒவ்வொரு ஞாயிறும்", "week"), ("हर महीने", "month"), ("हर सोमवार", "week"), ("har din", "day"),
+        ("ప్రతి సోమవారం", "week"), ("প্রতিদিন", "day"), ("દર રવિવારે", "week"),
+        ("by Friday", ""), ("reply to everyone on Sunday", ""), ("every form I missed", ""),
+    ],
+)
+def test_how_often_is_read_in_any_language(said, expected):
+    assert brain.how_often(said) == expected
+
+
+def test_a_task_repeats_only_when_they_said_so(monkeypatch):
+    async def fake(*_, **__):
+        blank = {"tags": [], "goal": "", "first_step": "", "remind_day": "", "remind_time": "", "due_month": "", "due_day": "", "deadline_words": ""}
+        return {
+            "language": "en-IN", "summary": "",
+            "items": [
+                {**blank, "title": "Water the plants", "kind": "do_by_hand", "repeat": "day", "repeat_words": "every day"},
+                {**blank, "title": "Call Amma", "kind": "phone_call", "repeat": "week", "repeat_words": "every Sunday"},
+                {**blank, "title": "Pay the fee", "kind": "pay", "repeat": "month", "repeat_words": "monthly"},
+            ],
+        }
+
+    monkeypatch.setattr(sarvam, "chat", fake)
+    out = asyncio.run(brain.triage("Water the plants every day, call Amma every Sunday, pay the fee.", "2026-12-29", "09:00", "en-IN"))
+    assert [(i["repeat"], i["due"]) for i in out["items"]] == [("day", "2026-12-29"), ("week", "2027-01-03"), ("", "")]
+
+
+def test_steps_come_back_clean(client, monkeypatch):
+    async def fake(*_, **__):
+        return {"steps": ["1. Open the notes", "- Read page one", "...", "", "3) Try 2 questions"]}
+
+    monkeypatch.setattr(sarvam, "chat", fake)
+    r = client.post("/api/steps", json={"title": "Revise DBMS"})
+    assert r.json()["steps"] == ["Open the notes", "Read page one", "Try 2 questions"]
+
+
 def test_page_is_told_when_the_server_forgot_it(client):
     body = {"device": str(uuid.uuid4()), "lang": "en-IN", "items": []}
     assert [client.post("/api/remember", json=body).json()["new"] for _ in range(2)] == [True, False]

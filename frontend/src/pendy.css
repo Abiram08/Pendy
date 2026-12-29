@@ -10,8 +10,8 @@
   --p-accent-soft: #eceffe;
   --p-good: #2f7d4f;
   --p-good-soft: #e4f3ea;
-  --p-warn: #b4541a;
-  --p-warn-soft: #fcebdf;
+  --p-warn: #b3263e;
+  --p-warn-soft: #fdeaed;
   --p-radius: 10px;
   color: var(--p-ink);
   background: var(--p-paper);
@@ -89,7 +89,7 @@ p.small { margin-bottom: 0.75rem; }
 .check p { margin: 0.3rem 0 0; }
 .check ul { margin: 0.4rem 0 0; }
 .check.ok { background: var(--p-good-soft); color: #1f5a37; }
-.check.warn { background: var(--p-warn-soft); color: #7e3a12; }
+.check.warn { background: var(--p-warn-soft); color: #7d1b2c; }
 
 .session { text-align: center; }
 .pep { font-size: 1.1rem; color: var(--p-ink-2); font-style: italic; }

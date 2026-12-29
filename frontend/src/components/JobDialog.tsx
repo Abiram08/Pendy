@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { postForm, todayISO } from '../lib/api'
+import { unshout } from '../lib/apply'
 import type { Profile } from '../lib/profile'
 import { sampleNotice } from '../lib/samples'
 import { newTask, type JobInfo, type Task } from '../lib/store'
@@ -53,7 +54,7 @@ export function JobDialog({
       const { title, due, summary, first_step, source_text, ...job } = r
       onReady(
         newTask({
-          title,
+          title: job.company ? title.replace(job.company, unshout(job.company)) : title,
           due: due || undefined,
           tags: ['application'],
           kind: 'application',
@@ -99,6 +100,8 @@ export function JobDialog({
         </div>
       ) : (
         <>
+          {!text && (
+          <>
           <form
             className="row"
             onSubmit={(e) => {
@@ -119,9 +122,11 @@ export function JobDialog({
             </Button>
           </form>
           <p className="muted small">Pendy opens only the page you paste. If a site needs a login, paste the post's text below.</p>
-          <Textarea value={text} onChange={(e) => setText(e.target.value)} rows={8} placeholder="Or paste the text of the post here" />
+          </>
+          )}
+          <Textarea value={text} onChange={(e) => setText(e.target.value)} rows={8} className="max-h-[42dvh]" aria-label="The text of the post" placeholder="Or paste the text of the post here" />
           <div className="row wrap">
-            <Button variant="outline" type="button" disabled={text.trim().length < 40} onClick={() => void read({ text })}>
+            <Button type="button" disabled={text.trim().length < 40} onClick={() => void read({ text })}>
               Do this application
             </Button>
             <Button variant="outline" asChild>

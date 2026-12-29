@@ -91,14 +91,14 @@
     --muted-foreground: #5d606e;
     --accent: #eceffe;
     --accent-foreground: #212191;
-    --destructive: #b4541a;
+    --destructive: #b3263e;
     --border: #e5e6ec;
     --input: #dcdee6;
     --ring: #3333cc;
     --chart-1: #3333cc;
     --chart-2: #2f7d4f;
     --chart-3: #2f5c7d;
-    --chart-4: #b4541a;
+    --chart-4: #b3263e;
     --chart-5: #7a6522;
     --radius: 0.7rem;
     --sidebar: #f7f8fb;
@@ -112,7 +112,7 @@
     --brand: #3333cc;
     --success: #2f7d4f;
     --success-soft: #e4f3ea;
-    --warn-soft: #fcebdf;
+    --warn-soft: #fdeaed;
 }
 
 .dark {

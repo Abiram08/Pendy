@@ -153,6 +153,29 @@ async def tiny_step(title: str, context: str, lang: str, dread: int) -> dict:
     )
 
 
+async def break_down(title: str, context: str, lang: str) -> list[str]:
+    """A short checklist for a task that feels like a lump."""
+    out = await sarvam.chat(
+        [
+            {"role": "system", "content": STYLE + " " + _lang_rule(lang)},
+            {
+                "role": "user",
+                "content": (
+                    f"Task: {title}\nWhat they noted about it: {context[:3000] or 'nothing'}\n"
+                    "Break it into 3 to 6 steps they can tick off, in order. Each is one concrete action of at most 10 words, "
+                    "and the first takes under 2 minutes. Do not number them. Use only what they told you: "
+                    "no invented names, amounts, dates, places or links."
+                ),
+            },
+        ],
+        schema=_obj({"steps": STR_LIST}),
+        reasoning="none",
+        max_tokens=600,
+    )
+    steps = [re.sub(r"^\s*(?:\d+[.)]|[-*•])\s*", "", str(s)).strip()[:160] for s in out.get("steps", [])]
+    return [s for s in steps if s and s != "..."][:6]
+
+
 # ---------- Second check ----------
 
 async def check_draft(draft: str, source: str, answers: dict) -> dict:
@@ -403,6 +426,7 @@ async def briefing(kind: str, lang: str, due_today: list[str], done_today: list[
 
 # What a task comes down to. The first group is work the agent can do by writing; the rest needs the person.
 PENDY_KINDS = ["message_someone", "email_or_letter", "plan_or_list", "work_out_sums", "translate", "write_something"]
+REPEATS = ["day", "weekday", "week", "month"]
 YOUR_KINDS = ["pay", "phone_call", "buy", "go_somewhere", "study_or_practise", "do_by_hand"]
 # How people name days, by the start of the word: English, then Tamil, Hindi/Marathi, Telugu, Kannada, Malayalam,
 # Bengali, Gujarati, Punjabi, Odia, and the common spellings in English letters. Monday first.
@@ -440,6 +464,33 @@ def day_named(said: str, today: date) -> str:
             return (today + timedelta((n - today.weekday()) % 7 or 7)).isoformat()
     if _THIS_WEEK.search(said):
         return (today + timedelta(6 - today.weekday())).isoformat()
+    return ""
+
+
+# "Every" in each language, joined to the noun or not, and the words that already mean daily or monthly.
+_EVERY = re.compile(r"\b(every|each)\b|ஒவ்வொரு|हर |प्रत्येक|दर |ప్రతి|ಪ್ರತಿ|എല്ലാ|প্রতি|દર|ਹਰ|ପ୍ରତି|\b(ovvoru|har|prathi|prati)\b", re.I)
+_OFTEN = {
+    "weekday": re.compile(r"\b(every|each) (week|working) ?day\b|\b(on )?weekdays\b", re.I),
+    "day": re.compile(
+        r"\b(daily|every ?day|each day|every (morning|evening|night))\b|தினமும்|தினசரி|ஒவ்வொரு நாளும்|रोज|हर दिन|प्रतिदिन|ప్రతి ?రోజ|రోజూ|ಪ್ರತಿ ?ದಿನ|ದಿನಾಲೂ|"
+        r"ദിവസവും|ദിവസേന|প্রতিদিন|রোজ|દરરોજ|રોજ|ਰੋਜ਼|ਹਰ ਦਿਨ|ପ୍ରତିଦିନ|ସବୁଦିନ|\b(dhinamum|dinamum|thinamum|har din|roz|rozana)\b", re.I),
+    "month": re.compile(
+        r"\b(monthly|every month|each month)\b|ஒவ்வொரு மாத|மாதந்தோறும்|மாசாமாசம்|हर मही|हर माह|दर महिन|ప్రతి నెల|ಪ್ರತಿ ತಿಂಗಳ|എല്ലാ മാസ|প্রতি মাস|દર મહિન|ਹਰ ਮਹੀਨ|ପ୍ରତି ମାସ|\b(ovvoru maasam|har mahine)\b", re.I),
+    "week": re.compile(
+        r"\b(weekly|every week|each week)\b|ஒவ்வொரு வார|வாரந்தோறும்|வாராவாரம்|हर ह[फफ़]|हर सप्ताह|दर आठवड|ప్రతి వార|ಪ್ರತಿ ವಾರ|എല്ലാ ആഴ്ച|প্রতি সপ্তাহ|દર અઠવાડ|ਹਰ ਹਫ|ପ୍ରତି ସପ୍ତାହ|\b(ovvoru vaaram|har hafte)\b", re.I),
+}
+
+
+def how_often(said: str) -> str:
+    """'every Sunday' -> week, 'தினமும்' -> day. Empty when nothing says it comes back."""
+    for name, words in _OFTEN.items():
+        if words.search(said):
+            return name
+    # "Every" next to the name of a day.
+    for m in _EVERY.finditer(said):
+        after = [w.strip(".,;:!?'\"()।") for w in said[m.end():].lower().split()[:1]]
+        if any(_names(after, stems) for stems in _DAY_STEMS):
+            return "week"
     return ""
 
 
@@ -490,6 +541,8 @@ async def triage(text: str, today: str, now: str, lang: str, notice: str = "") -
         {
             "title": STR,
             "deadline_words": STR,
+            "repeat_words": STR,
+            "repeat": {"type": "string", "enum": ["", *REPEATS]},
             "due_month": {"type": "string", "enum": ["", *months]},
             "due_day": {"type": "string", "enum": ["", *(str(d) for d in range(1, 32))]},
             "tags": STR_LIST,
@@ -518,6 +571,8 @@ async def triage(text: str, today: str, now: str, lang: str, notice: str = "") -
                     "title: short imperative title in the language they used (max 10 words).\n"
                     "deadline_words: this task's own deadline, copied exactly from what they said, in their language and spelling. "
                     "Empty if they gave this task no deadline. Never borrow another task's deadline.\n"
+                    "repeat_words: only if they said this task comes back regularly, those words copied exactly (every day, every Monday, "
+                    "monthly, हर महीने, தினமும்), else empty. repeat: how often that is, else empty.\n"
                     "due_month and due_day: the deadline, only if they gave or implied one (look weekdays up above), else both empty. Never guess.\n"
                     "tags: 0-2 lowercase one-word English tags such as college, money, home, job, family.\n"
                     "kind: what the task comes down to. message_someone: telling, asking, informing, reminding, replying to or "
@@ -563,6 +618,16 @@ async def triage(text: str, today: str, now: str, lang: str, notice: str = "") -
         if _squash(words) not in heard or (words in claimed and not _belongs(title, words, text)):
             words = ""
         due = (day_named(words, start) or due) if words else ""
+        often = str(i.get("repeat_words", "")).strip()
+        often = often if _squash(often) in heard else ""
+        # The words themselves decide; the model's own reading only fills in where they don't.
+        known = " ".join([often, words, title if _squash(title) in heard else ""])
+        repeat = how_often(known) or (i.get("repeat") if often and i.get("repeat") in REPEATS else "")
+        often = often or known
+        if repeat and not due:
+            # It needs a first day to count from.
+            first = start + timedelta((7 - start.weekday()) if repeat == "weekday" and start.weekday() > 4 else 0)
+            due = day_named(often, start) or (first.isoformat() if repeat in ("day", "weekday") else "")
         remind = f"{i.get('remind_day') or ''}T{i.get('remind_time') or ''}"
         if not re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}", remind) or remind <= stamp or (due and remind[:10] > due):
             remind = ""
@@ -585,6 +650,7 @@ async def triage(text: str, today: str, now: str, lang: str, notice: str = "") -
             {
                 "title": title,
                 "due": due,
+                "repeat": repeat,
                 "tags": [str(t)[:20] for t in (i.get("tags") or [])[:2]],
                 "who": who,
                 "goal": goal[:1000] if who == "pendy" else "",

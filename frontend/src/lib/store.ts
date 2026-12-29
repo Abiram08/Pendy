@@ -33,6 +33,8 @@ export interface JobInfo {
   key_dates?: { label: string; date: string }[]
 }
 
+export type Repeat = 'day' | 'weekday' | 'week' | 'month'
+
 export type TaskKind = 'application' | 'coding' | 'concept' | 'mock' | 'other'
 
 export interface Task {
@@ -47,6 +49,12 @@ export interface Task {
   done: boolean
   createdAt: number
   laterCount: number
+  notes?: string
+  /** Pinned to the top. */
+  star?: boolean
+  /** Ticking it off brings it back on the next date. */
+  repeat?: Repeat
+  checklist?: { id: string; text: string; done: boolean }[]
   /** What the person gives themselves when it's done. */
   reward?: string
   /** Local datetime "YYYY-MM-DDTHH:MM" for a spoken reminder. */

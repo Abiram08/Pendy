@@ -1,4 +1,4 @@
-import { ArrowRightIcon, BellIcon, CalendarIcon, CheckIcon, ExternalLinkIcon, HandIcon, RotateCcwIcon, SendIcon, SparklesIcon } from 'lucide-react'
+import { ArrowRightIcon, BellIcon, CalendarIcon, CheckIcon, ExternalLinkIcon, HandIcon, ListChecksIcon, NotebookPenIcon, PencilIcon, RepeatIcon, RotateCcwIcon, SendIcon, SparklesIcon, StarIcon } from 'lucide-react'
 import { motion } from 'motion/react'
 import { Shimmer } from '@/components/ai-elements/shimmer'
 import { Badge } from '@/components/ui/badge'
@@ -9,6 +9,7 @@ import { outgoing } from '../lib/apply'
 import { daysUntil, friendlyDate, friendlyDateTime } from '../lib/dates'
 import type { Task } from '../lib/store'
 import type { Lane, Status } from '../lib/tasks'
+import { repeatLabel } from '../lib/todo'
 import { Questions } from './AgentPane'
 
 export interface RowActions {
@@ -59,7 +60,7 @@ export function TaskRow({
   lang: string
   on: RowActions
 }) {
-  const late = !t.done && (daysUntil(t.due) ?? 1) <= 0
+  const left = daysUntil(t.due) ?? 1
   const steps = planProgress(t.agent?.events ?? []).filter((s) => s.by !== 'you')
   const last = t.agent?.events.findLast((e) => e.type === 'done')
   const preview = outgoing(t)?.body ?? t.draft?.body ?? last?.summary ?? ''
@@ -85,20 +86,17 @@ export function TaskRow({
         <Tick task={t} lane={lane} on={on} />
         <div className="min-w-0 flex-1 space-y-1.5">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            {t.agent ? (
-              <button type="button" onClick={() => on.open(t)} className={cn('text-left font-medium hover:underline', t.done && 'line-through')}>
-                {t.title}
-              </button>
-            ) : (
-              <span className={cn('font-medium', t.done && 'line-through')}>{t.title}</span>
-            )}
+            {t.star && <StarIcon className="size-4 shrink-0 fill-brand text-brand" role="img" aria-label="Important" />}
+            <button type="button" onClick={() => on.open(t)} className={cn('text-left font-medium hover:underline', t.done && 'line-through')}>
+              {t.title}
+            </button>
             {badge && <Badge className={cn('rounded-full', badge[1])}>{badge[0]}</Badge>}
           </div>
 
-          {!t.done && (t.due || t.remindAt || t.laterCount > 1) && (
+          {!t.done && (t.due || t.remindAt || t.laterCount > 1 || t.notes || t.checklist) && (
             <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
               {t.due && (
-                <span className={cn('inline-flex items-center gap-1', late && 'font-medium text-destructive')}>
+                <span className={cn('inline-flex items-center gap-1', left === 0 && 'font-medium text-brand', left < 0 && 'font-medium text-destructive')}>
                   <CalendarIcon className="size-3" /> {friendlyDate(t.due)}
                 </span>
               )}
@@ -114,6 +112,21 @@ export function TaskRow({
                     onChange={(e) => e.target.value && on.remind(t, e.target.value)}
                   />
                 </label>
+              )}
+              {t.repeat && (
+                <span className="inline-flex items-center gap-1">
+                  <RepeatIcon className="size-3" /> {repeatLabel(t.repeat)}
+                </span>
+              )}
+              {t.checklist && (
+                <span className="inline-flex items-center gap-1">
+                  <ListChecksIcon className="size-3" /> {t.checklist.filter((c) => c.done).length} of {t.checklist.length} steps
+                </span>
+              )}
+              {t.notes && (
+                <span className="inline-flex items-center gap-1" title={t.notes}>
+                  <NotebookPenIcon className="size-3" /> Note
+                </span>
               )}
               {t.laterCount > 1 && <span>put off {t.laterCount} times</span>}
             </p>
@@ -188,6 +201,9 @@ export function TaskRow({
             </div>
           )}
         </div>
+        <Button variant="ghost" size="icon" className="-mt-1.5 -mr-1.5 shrink-0 text-muted-foreground" aria-label={`Edit: ${t.title}`} title="Edit" onClick={() => on.open(t)}>
+          <PencilIcon className="size-4" />
+        </Button>
       </div>
     </motion.li>
   )

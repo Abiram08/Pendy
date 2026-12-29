@@ -42,7 +42,7 @@ const HONEST = [
 ]
 
 const PRODUCTS = [
-  ['Sarvam 105B', 'Sorts what you said, then plans and does the work'],
+  ['Sarvam 105B', 'Sorts what you said, breaks it into steps, then does the work'],
   ['Saaras', 'Hears you, in eleven languages'],
   ['Bulbul', 'Reads the message out before you send it'],
   ['Dictate', 'Adds a clean line to a draft when you say it'],

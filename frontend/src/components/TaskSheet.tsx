@@ -1,14 +1,12 @@
-import { RotateCcwIcon, SendIcon, Trash2Icon } from 'lucide-react'
+import { RotateCcwIcon, SendIcon, SparklesIcon, Trash2Icon } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { friendlyDate } from '../lib/dates'
 import type { Task } from '../lib/store'
-import type { Status } from '../lib/tasks'
+import { isPendys, type Status } from '../lib/tasks'
 import { AgentLog, Questions } from './AgentPane'
-import { Mascot, type Mood } from './Mascot'
+import { TaskEditor } from './TaskEditor'
 import { Modal } from './ui'
-
-const MOOD: Record<Status, Mood> = { new: 'idle', working: 'thinking', asking: 'idle', ready: 'happy', yours: 'happy', stopped: 'worried', done: 'cheer' }
 
 interface Props {
   task: Task
@@ -16,22 +14,26 @@ interface Props {
   working: string
   lang: string
   onClose: () => void
+  onUpdate: (p: Partial<Task>) => void
+  onStart: () => void
   onAnswer: (a: Record<string, string>) => void
   onRedo: () => void
   onSend: () => void
   onRemove: () => void
 }
 
-/** Everything behind one task: what the post says, what Pendy did, and the result. */
-export function TaskSheet({ task, status, working, lang, onClose, onAnswer, onRedo, onSend, onRemove }: Props) {
+/** Everything behind one task: the parts anyone can edit, what the post says, what Pendy did, and the result. */
+export function TaskSheet({ task, status, working, lang, onClose, onUpdate, onStart, onAnswer, onRedo, onSend, onRemove }: Props) {
   return (
-    <Modal onClose={onClose} wide label={task.title}>
-      <div className="flex items-center gap-3 pr-6">
-        <Mascot mood={MOOD[status]} size={48} />
-        <h2 className="mb-0 text-xl">{task.title}</h2>
-      </div>
+    <Modal onClose={onClose} wide calm label={task.title}>
+      <TaskEditor key={task.id} task={task} lang={lang} onUpdate={onUpdate} />
       {task.job && <Post job={task.job} due={task.due} />}
-      <AgentLog task={task} lang={lang} working={working} />
+      {(task.agent || task.source) && (
+        <section aria-label="What Pendy did" className="space-y-2">
+          <p className="text-sm text-muted-foreground">What Pendy did</p>
+          <AgentLog task={task} lang={lang} working={working} />
+        </section>
+      )}
       {status === 'asking' && task.agent?.questions && (
         <div className="rounded-xl bg-accent/50 p-4">
           <Questions questions={task.agent.questions} lang={lang} onAnswer={onAnswer} />
@@ -41,12 +43,17 @@ export function TaskSheet({ task, status, working, lang, onClose, onAnswer, onRe
         <Button variant="ghost" size="sm" onClick={onRemove}>
           <Trash2Icon /> Remove
         </Button>
-        {status !== 'working' && !task.done && (
+        {task.agent && status !== 'working' && !task.done && (
           <Button variant="ghost" size="sm" onClick={onRedo}>
             <RotateCcwIcon /> Redo
           </Button>
         )}
         <span className="flex-1" />
+        {status === 'new' && isPendys(task) && (
+          <Button onClick={onStart}>
+            <SparklesIcon /> Let Pendy do it
+          </Button>
+        )}
         {status === 'ready' && (
           <Button onClick={onSend}>
             <SendIcon /> Check and send

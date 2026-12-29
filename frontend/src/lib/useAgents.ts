@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { speak } from './api'
 import { newAgent, reduceRun, RunGone, streamAgent, type AgentEvent, type AgentState } from './agent'
 import { company } from './apply'
+import { eveningBefore } from './todo'
 import { deviceId } from './remember'
 import { newTask, type Task } from './store'
 import { prepTasks } from './tasks'
@@ -62,7 +63,10 @@ export function useAgents(deps: Deps) {
       prepTasks(e.items, task, tasks).forEach(add)
       note(`${name(task)}: planned ${e.items.length} prep day${e.items.length === 1 ? '' : 's'}.`)
     } else if (e.type === 'subtasks')
-      e.items.forEach((i) => add(newTask({ title: i.title, due: i.due || undefined, who: 'you', lang: task.lang })))
+      // The date has its own place on the row, so it doesn't need to be in the name too.
+      e.items.forEach((i) =>
+        add(newTask({ title: i.title.replace(/\s*(\b(on|by)\s+)?\(?\d{4}-\d{2}-\d{2}\)?|\s+(on|by)\s+\d{1,2}(st|nd|rd|th)?\s+[a-z]{3,9}(\s+\d{4})?$/gi, '').trim() || i.title, due: i.due || undefined, remindAt: eveningBefore(i.due), who: 'you', lang: task.lang })),
+      )
     else if (e.type === 'reminder') {
       update(task.id, { remindAt: e.when, reminded: undefined })
       note(`${name(task)}: set a spoken reminder for ${e.when.replace('T', ' ')}.`)
@@ -112,7 +116,7 @@ export function useAgents(deps: Deps) {
       const run: AgentState = { ...start, status: 'running', pendingId: undefined, questions: undefined, runId: undefined, seen: 0 }
       return listen(task, run, {
         goal: run.goal,
-        context: task.source ? `${task.source.summary}\n\n${task.source.text}`.trim() : '',
+        context: [task.notes && `Notes from the person: ${task.notes}`, task.source?.summary, task.source?.text].filter(Boolean).join('\n\n'),
         profile,
         due: task.due ?? '',
         lang: task.lang ?? lang,

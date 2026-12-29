@@ -507,6 +507,11 @@ async def later_step(body: StepIn):
     return await brain.tiny_step(body.title, body.context, _lang(body.lang), body.dread)
 
 
+@app.post("/api/steps", dependencies=[Depends(limit("ai"))])
+async def steps(body: TaskIn):
+    return {"steps": await brain.break_down(body.title, body.context, _lang(body.lang))}
+
+
 @app.post("/api/later/pep", dependencies=[Depends(limit("ai"))])
 async def later_pep(body: TaskIn):
     lang = _lang(body.lang)
