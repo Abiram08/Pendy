@@ -21,6 +21,19 @@ A to-do list is a tidy place to procrastinate. It stores the work and hands it s
 4. **It remembers.** Pendy sends a notification when something is ready and when a task is due, with the page closed. "Done" and "In 1 hour" work right on the notification.
 5. **You press send.** Pendy never sends, submits or pays for you.
 
+## First, a proper to-do list
+
+All of this works without AI, without an account and without spending a credit:
+
+- **Add** one task or a pasted list with *Just add it*. "Call Ravi tomorrow" gets tomorrow's date.
+- **Edit** the name, due date, reminder, notes and steps. Star what matters and it stays on top.
+- **Repeat** daily, on weekdays, weekly or monthly. Tick it off and the next one appears.
+- **See** everything, just today, this week or what's done, and search names, notes and steps.
+- **Undo** any tick or removal.
+- **Save a copy** of the list as a file and load it on another device.
+
+Sarvam makes the same list quicker: say "water the tulsi daily, call Amma every Sunday" in any of the 11 languages and the dates and repeats are filled in, or press *Break it down for me* and 105B writes the steps.
+
 ## What happens to each kind of task
 
 | You said | Pendy does | You do |
@@ -37,7 +50,7 @@ A to-do list is a tidy place to procrastinate. It stores the work and hands it s
 
 ## Keeping it honest
 
-- **Deadlines are never guessed.** One counts only if its words are in what you said, and plain days ("by Friday", "வெள்ளிக்கிழமைக்குள்ள", "शुक्रवार तक") are worked out in code.
+- **Deadlines and repeats are never guessed.** One counts only if its words are in what you said, and plain days ("by Friday", "வெள்ளிக்கிழமைக்குள்ள", "शुक्रवार तक") are worked out in code.
 - **Facts are never invented.** What Pendy doesn't know, it asks or leaves as a visible blank that you must fill before sending.
 - **Addresses must come from you.** An email address or link is used only if it appears in what you gave Pendy.
 - **A second model checks letters, emails and long messages** against your own words. Anything that doesn't match is listed next to the draft.
@@ -48,7 +61,7 @@ Every product below backs something you can see. There are no dummy calls.
 
 | Feature | Sarvam product | Where in code |
 |---|---|---|
-| The agent (tool calling), sorting what you said, reading job posts, lessons, tiny steps | **Sarvam 105B** | `backend/app/agent.py`, `backend/app/brain.py` |
+| The agent (tool calling), sorting what you said, breaking a task into steps, reading job posts, lessons, tiny steps | **Sarvam 105B** | `backend/app/agent.py`, `backend/app/brain.py` |
 | Reminder lines, pep talk and the optional spoken briefings | **Sarvam 105B conversations** | `brain.reminder_line` |
 | Speaking your tasks, answers and check-ins | **Saaras** (speech to text) | `sarvam.speech_to_text` |
 | Hearing a message before you send it, spoken reminders | **Bulbul** (text to speech) | `sarvam.text_to_speech` |
@@ -62,11 +75,12 @@ Languages: English, Tamil, Hindi, Telugu, Kannada, Malayalam, Bengali, Marathi, 
 
 ## Try it in two minutes
 
-1. Press **A messy week** under the box, then the arrow. Or press the mic and talk.
-2. Press **Do all**. Answer or skip the questions.
-3. Press **Remind me** and turn on this device. Then close the tab and wait for the notification.
-4. Open **Check and send** on the Goa bill.
-5. Placement demo: open the profile (top right), use the sample student, then the briefcase icon and *paste a sample notice*. The student, college and company are made up.
+1. Type a few lines and press **Just add it**. Open one with the pencil, give it a date and press **Break it down for me**.
+2. Press the mic and talk, or paste: *Leave letter to my HOD for 2 January. Split the Goa bill of 18,600 between four of us.* Then press the arrow.
+3. Press **Do all**. Answer or skip the questions.
+4. Press **Remind me** and turn on this device. Then close the tab and wait for the notification.
+5. Open **Check and send** on the Goa bill.
+6. Placement demo: on an empty list, press **A placement drive** under the box, then **Do this application**. It fills in a sample student and a sample campus notice. The student, college and company are all made up.
 
 ## Research behind it, and its limits
 
