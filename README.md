@@ -98,6 +98,8 @@ Ideas borrowed from other apps: agent-loop safeguards from [nanobot](https://git
 
 ## How it works
 
+![How Pendy works, one messy sentence from start to finish](docs/how-it-works.png)
+
 [![High-level design: nine numbered steps through the web app, the server and eight Sarvam products](docs/architecture.png)](docs/ARCHITECTURE.md)
 
 The full design is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
