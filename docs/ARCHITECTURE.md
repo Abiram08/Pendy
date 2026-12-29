@@ -1,7 +1,8 @@
 # Architecture
 
 ![High-level design: nine numbered steps through the web app, the server and eight Sarvam products](architecture.png)
-nTo edit it, open [architecture.excalidraw](architecture.excalidraw) at [excalidraw.com](https://excalidraw.com).
+
+To edit it, open [architecture.excalidraw](architecture.excalidraw) at [excalidraw.com](https://excalidraw.com).
 
 ## The big picture
 
