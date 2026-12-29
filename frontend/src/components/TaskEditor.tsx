@@ -27,18 +27,23 @@ const QUICK: [string, () => string][] = [
 export function TaskEditor({ task: t, lang, onUpdate }: { task: Task; lang: string; onUpdate: (p: Partial<Task>) => void }) {
   const fresh = !t.agent
   return (
-    <div className="space-y-5">
-      <div className="flex items-center gap-2 pr-6">
-        <Input
+    <div className="space-y-5 [&>*]:min-w-0">
+      <div className="flex items-start gap-2 pr-6">
+        <Textarea
+          rows={1}
           defaultValue={t.title}
           aria-label="Task name"
           maxLength={200}
-          className="h-auto min-w-0 flex-1 border-transparent bg-transparent px-2 py-1 font-heading text-2xl shadow-none hover:border-border md:text-2xl"
-          onChange={(e) => e.target.value.trim() && onUpdate({ title: e.target.value.trim() })}
+          className="min-h-0 min-w-0 flex-1 resize-none border-transparent bg-transparent px-2 py-1 font-heading text-xl leading-tight shadow-none hover:border-border md:text-2xl"
+          onChange={(e) => e.target.value.trim() && onUpdate({ title: e.target.value.replace(/\s+/g, ' ').trim() })}
           onBlur={(e) => {
             if (!e.target.value.trim()) e.target.value = t.title
           }}
-          onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+          onKeyDown={(e) => {
+            if (e.key !== 'Enter') return
+            e.preventDefault()
+            e.currentTarget.blur()
+          }}
         />
         <Button variant="ghost" size="icon" aria-pressed={!!t.star} aria-label={t.star ? 'Not important after all' : 'Mark as important'} title="Important tasks stay on top" onClick={() => onUpdate({ star: !t.star })}>
           <StarIcon className={cn(t.star && 'fill-brand text-brand')} />
@@ -46,12 +51,12 @@ export function TaskEditor({ task: t, lang, onUpdate }: { task: Task; lang: stri
       </div>
 
       {!t.done && (
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-3 [&>*]:min-w-0">
           <Field label="Due">
-            <input type="date" className="w-full" value={t.due ?? ''} aria-label="Due date" onChange={(e) => onUpdate({ due: e.target.value || undefined })} />
+            <input type="date" className="w-full min-w-0" value={t.due ?? ''} aria-label="Due date" onChange={(e) => onUpdate({ due: e.target.value || undefined })} />
           </Field>
           <Field label="Remind me">
-            <input type="datetime-local" className="w-full" value={t.remindAt ?? ''} aria-label="Reminder" onChange={(e) => onUpdate({ remindAt: e.target.value || undefined, reminded: undefined })} />
+            <input type="datetime-local" className="w-full min-w-0" value={t.remindAt ?? ''} aria-label="Reminder" onChange={(e) => onUpdate({ remindAt: e.target.value || undefined, reminded: undefined })} />
           </Field>
           <Field label="Repeat">
             <Select value={t.repeat ?? 'no'} onValueChange={(v) => onUpdate({ repeat: v === 'no' ? undefined : (v as Repeat), ...(v !== 'no' && !t.due ? { due: todayISO() } : {}) })}>
@@ -202,7 +207,7 @@ function Checklist({ task: t, lang, onUpdate }: { task: Task; lang: string; onUp
           <Input
             value={text}
             maxLength={160}
-            className="min-w-40 flex-1"
+            className="min-w-0 flex-1 basis-40"
             placeholder="Add a step"
             aria-label="Add a step"
             onChange={(e) => setText(e.target.value)}
