@@ -7,6 +7,8 @@ Built for the Sarvam Year-End Hackathon, track **Stop Procrastinating**: *"Build
 - Live link: _coming soon_
 - Demo video: _coming soon_
 
+![Pendy's front page: one box that asks what you are avoiding](docs/pendy-home.png)
+
 ![Pendy with two tasks ready to send and two that only the person can do](docs/pendy-ready.png)
 
 ## The idea
@@ -24,7 +26,7 @@ A to-do list is a tidy place to procrastinate. It stores the work and hands it s
 | You said | Pendy does | You do |
 |---|---|---|
 | "Split the Goa bill of 18,600 between four of us" | Works out 4,650 each in code, not by guessing, and prepares a WhatsApp message | Pick the chat, press send |
-| "Leave letter to my HOD for 2 and 3 January" | Asks your name and class, writes the letter, has a second model check every fact | Read it once, send it |
+| "Leave letter to my HOD for 2 and 3 January" | Asks your name and class, writes the email, has a second model check the facts | Read it once, send it |
 | "வீட்டு ஓனருக்கு தண்ணீர் குழாய் ஒழுகுதுன்னு மெசேஜ் அனுப்பணும்" | Writes the message in Tamil | Send it |
 | "Pay the hostel fee by Friday" | Keeps the date, gives one tiny first step, nudges you the evening before | Pay it |
 | A job post (link, text, screenshot or PDF) | Finds the deadline, checks each rule against your resume, drafts the application, plans your prep | Attach your resume, send it |
@@ -38,7 +40,7 @@ A to-do list is a tidy place to procrastinate. It stores the work and hands it s
 - **Deadlines are never guessed.** One counts only if its words are in what you said, and plain days ("by Friday", "வெள்ளிக்கிழமைக்குள்ள", "शुक्रवार तक") are worked out in code.
 - **Facts are never invented.** What Pendy doesn't know, it asks or leaves as a visible blank that you must fill before sending.
 - **Addresses must come from you.** An email address or link is used only if it appears in what you gave Pendy.
-- **A second model checks each document** against your own words before you see it.
+- **A second model checks letters, emails and long messages** against your own words. Anything that doesn't match is listed next to the draft.
 
 ## Which Sarvam product does what
 
@@ -47,14 +49,14 @@ Every product below backs something you can see. There are no dummy calls.
 | Feature | Sarvam product | Where in code |
 |---|---|---|
 | The agent (tool calling), sorting what you said, reading job posts, lessons, tiny steps | **Sarvam 105B** | `backend/app/agent.py`, `backend/app/brain.py` |
-| Reminder lines, pep talk and briefings | **Sarvam 105B conversations** | `brain.reminder_line` |
+| Reminder lines, pep talk and the optional spoken briefings | **Sarvam 105B conversations** | `brain.reminder_line` |
 | Speaking your tasks, answers and check-ins | **Saaras** (speech to text) | `sarvam.speech_to_text` |
 | Hearing a message before you send it, spoken reminders | **Bulbul** (text to speech) | `sarvam.text_to_speech` |
 | Adding a line to a draft by voice, cleaned up | **Dictate** | `sarvam.dictate` |
 | "Understand it in தமிழ்" on a draft, and the agent's translate tool | **Sarvam Translate** | `sarvam.translate` |
 | Reading a photo or PDF of a notice, job post or resume | **Document AI** | `sarvam.parse_document` |
 | Working out why you're stuck, judging the ten-minute check-in, scoring mock answers | **Sarvam Prism** (Decisions API) | `brain.classify_reason`, `brain.made_progress`, `brain.grade_answer` |
-| The second check of every document | **Token Factory** (a different open model) | `brain.check_draft` |
+| The second check of letters, emails and long messages | **Token Factory** (a different open model) | `brain.check_draft` |
 
 Languages: English, Tamil, Hindi, Telugu, Kannada, Malayalam, Bengali, Marathi, Gujarati, Punjabi and Odia. The box works out which one you used, including Tamil or Hindi typed in English letters.
 
