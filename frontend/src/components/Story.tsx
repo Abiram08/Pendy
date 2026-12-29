@@ -1,6 +1,7 @@
 import { CheckIcon, MicIcon, ShieldCheckIcon } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { cn } from '@/lib/utils'
+import { Arches } from './Arches'
 import { Mascot } from './Mascot'
 
 const SAID = 'Ugh, so much. Leave letter to my HOD for the 2nd and 3rd, cousin’s wedding. Hostel fee by Friday. Split the Goa bill, 18,600, four of us. And revise DBMS for Monday.'
@@ -62,12 +63,13 @@ export function Story() {
                   style={{ animationDuration: `${s.seconds}s` }}
                 />
               </span>
-              <span className="mt-3 block font-heading text-xl leading-tight font-semibold sm:text-2xl">{s.title}</span>
+              <span className="mt-3 block font-heading text-xl leading-tight sm:text-2xl">{s.title}</span>
               <span className="mt-1 block text-sm text-muted-foreground sm:text-base">{s.text}</span>
             </button>
           ))}
         </div>
         <div id="scene" role="tabpanel" aria-labelledby={`scene-tab-${at}`} className="story-stage">
+          <Arches width={260} className="absolute inset-x-0 bottom-0 text-white/35" />
           {seen && (
             <div key={at} className="scene">
               {STEPS[at].view}
@@ -90,7 +92,7 @@ function Talk() {
         <span className="ring-out" aria-hidden />
         <MicIcon className="size-8" />
       </span>
-      <p className="max-w-lg font-heading text-2xl leading-snug font-medium sm:text-3xl">
+      <p className="max-w-lg font-heading text-2xl leading-snug sm:text-3xl">
         {SAID.split(' ').map((w, i) => (
           <span key={i} className="word" style={d(350 + i * 120)}>
             {w}{' '}
@@ -117,14 +119,14 @@ function Sort() {
   return (
     <div className="grid w-full max-w-2xl gap-x-5 gap-y-6 sm:grid-cols-2">
       <div className="space-y-3">
-        <p className="part font-heading text-lg font-semibold" style={d(0)}>
+        <p className="part font-heading text-lg" style={d(0)}>
           Pendy can do these
         </p>
         <Chip title="Leave letter to the HOD" note="For 2 and 3 January" at={160} />
         <Chip title="Split the Goa bill" note="₹18,600, four people" at={300} />
       </div>
       <div className="space-y-3">
-        <p className="part font-heading text-lg font-semibold" style={d(500)}>
+        <p className="part font-heading text-lg" style={d(500)}>
           Only you can do these
         </p>
         <Chip mine title="Pay the hostel fee" note="Friday. Nudge Thursday, 7 pm" at={640} />
@@ -140,7 +142,7 @@ function Work() {
       <div className="part rounded-2xl bg-card p-5 shadow-sm" style={d(0)}>
         <p className="font-medium">Goa bill</p>
         <p className="mt-3 font-heading text-lg text-muted-foreground tabular-nums">18,600 ÷ 4</p>
-        <p className="part font-heading text-4xl font-bold tabular-nums" style={d(700)}>
+        <p className="part font-heading text-4xl tabular-nums" style={d(700)}>
           ₹4,650
         </p>
         <p className="part mt-3 rounded-2xl rounded-bl-sm bg-success-soft px-3 py-2 text-sm" style={d(1200)}>
@@ -169,7 +171,7 @@ function Work() {
 function Nudge() {
   return (
     <div className="flex w-full max-w-md flex-col items-center gap-6">
-      <p className="part font-heading text-6xl font-semibold text-foreground/80 tabular-nums" style={d(0)}>
+      <p className="part font-heading text-6xl text-foreground/80 tabular-nums" style={d(0)}>
         19:00
       </p>
       <div className="drop-in w-full rounded-3xl bg-card p-4 shadow-lg" style={d(700)}>

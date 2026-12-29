@@ -28,7 +28,7 @@ export function TaskSheet({ task, status, working, lang, onClose, onAnswer, onRe
     <Modal onClose={onClose} wide label={task.title}>
       <div className="flex items-center gap-3 pr-6">
         <Mascot mood={MOOD[status]} size={48} />
-        <h2 className="mb-0 text-xl font-semibold">{task.title}</h2>
+        <h2 className="mb-0 text-xl">{task.title}</h2>
       </div>
       {task.job && <Post job={task.job} due={task.due} />}
       <AgentLog task={task} lang={lang} working={working} />

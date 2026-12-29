@@ -112,7 +112,7 @@ export function SendSprint({
         <Mascot mood={mood} size={64} />
         <div className="min-w-0 flex-1">
           <p className="text-xs font-semibold tracking-wider text-brand uppercase">Send it now</p>
-          <h2 className="line-clamp-2 text-xl font-semibold tracking-tight">{company(task)}</h2>
+          <h2 className="line-clamp-2 text-xl tracking-tight">{company(task)}</h2>
           <p className="text-sm text-muted-foreground">
             Pendy did the hard part. This takes about five minutes, and you can stop any time.
           </p>

@@ -1,4 +1,4 @@
-import { todayISO } from './api'
+import { inviteHeader, todayISO } from './api'
 
 export interface AgentQuestion {
   id: string
@@ -130,7 +130,7 @@ export async function streamAgent(from: object | { runId: string; after: number 
     ? fetch(`/api/agent/${from.runId}?after=${(from as { after: number }).after}`)
     : fetch('/api/agent', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...inviteHeader },
         body: JSON.stringify({ today: todayISO(), ...from }),
       }))
   if (!res.ok || !res.body) {

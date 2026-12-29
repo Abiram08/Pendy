@@ -2,9 +2,18 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
-@import "@fontsource-variable/geist";
-/* One family drawn for every script Pendy speaks. A browser downloads only the scripts on screen. */
-@import "@fontsource-variable/anek-latin";
+@import "@fontsource-variable/figtree";
+@import "@fontsource/hedvig-letters-serif";
+/* A serif for headings and a sans for text, in every script Pendy speaks. A browser downloads only the scripts on screen. */
+@import "@fontsource-variable/noto-serif-tamil";
+@import "@fontsource-variable/noto-serif-devanagari";
+@import "@fontsource-variable/noto-serif-telugu";
+@import "@fontsource-variable/noto-serif-kannada";
+@import "@fontsource-variable/noto-serif-malayalam";
+@import "@fontsource-variable/noto-serif-bengali";
+@import "@fontsource-variable/noto-serif-gujarati";
+@import "@fontsource-variable/noto-serif-gurmukhi";
+@import "@fontsource-variable/noto-serif-oriya";
 @import "@fontsource-variable/anek-tamil";
 @import "@fontsource-variable/anek-devanagari";
 @import "@fontsource-variable/anek-telugu";
@@ -19,10 +28,10 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-    --font-heading: 'Anek Latin Variable', 'Anek Tamil Variable', 'Anek Devanagari Variable', 'Anek Telugu Variable', 'Anek Kannada Variable', 'Anek Malayalam Variable', 'Anek Bangla Variable', 'Anek Gujarati Variable', 'Anek Gurmukhi Variable', 'Anek Odia Variable', var(--font-sans);
+    --font-heading: 'Hedvig Letters Serif', 'Noto Serif Tamil Variable', 'Noto Serif Devanagari Variable', 'Noto Serif Telugu Variable', 'Noto Serif Kannada Variable', 'Noto Serif Malayalam Variable', 'Noto Serif Bengali Variable', 'Noto Serif Gujarati Variable', 'Noto Serif Gurmukhi Variable', 'Noto Serif Oriya Variable', var(--font-sans);
     --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
     --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
-    --font-sans: 'Geist Variable', 'Anek Tamil Variable', 'Anek Devanagari Variable', 'Anek Telugu Variable', 'Anek Kannada Variable', 'Anek Malayalam Variable', 'Anek Bangla Variable', 'Anek Gujarati Variable', 'Anek Gurmukhi Variable', 'Anek Odia Variable', ui-sans-serif, system-ui, sans-serif;
+    --font-sans: 'Figtree Variable', 'Anek Tamil Variable', 'Anek Devanagari Variable', 'Anek Telugu Variable', 'Anek Kannada Variable', 'Anek Malayalam Variable', 'Anek Bangla Variable', 'Anek Gujarati Variable', 'Anek Gurmukhi Variable', 'Anek Odia Variable', ui-sans-serif, system-ui, sans-serif;
     --color-brand: var(--brand);
     --color-success: var(--success);
     --color-success-soft: var(--success-soft);
@@ -68,39 +77,39 @@
 }
 
 :root {
-    --background: #faf7f2;
-    --foreground: #1f1d1a;
+    --background: #fcfcfc;
+    --foreground: #1f1f24;
     --card: #ffffff;
-    --card-foreground: #1f1d1a;
+    --card-foreground: #1f1f24;
     --popover: #ffffff;
-    --popover-foreground: #1f1d1a;
-    --primary: #1f1d1a;
-    --primary-foreground: #faf7f2;
-    --secondary: #f3eee5;
-    --secondary-foreground: #1f1d1a;
-    --muted: #f3eee5;
-    --muted-foreground: #6d665b;
-    --accent: #efeaff;
-    --accent-foreground: #4a2fc9;
+    --popover-foreground: #1f1f24;
+    --primary: #2a2d42;
+    --primary-foreground: #ffffff;
+    --secondary: #f1f2f7;
+    --secondary-foreground: #1f1f24;
+    --muted: #f1f2f7;
+    --muted-foreground: #5d606e;
+    --accent: #eceffe;
+    --accent-foreground: #212191;
     --destructive: #b4541a;
-    --border: #e9e3d8;
-    --input: #e3dccf;
-    --ring: #6a4cff;
-    --chart-1: #6a4cff;
+    --border: #e5e6ec;
+    --input: #dcdee6;
+    --ring: #3333cc;
+    --chart-1: #3333cc;
     --chart-2: #2f7d4f;
     --chart-3: #2f5c7d;
     --chart-4: #b4541a;
     --chart-5: #7a6522;
     --radius: 0.7rem;
-    --sidebar: #f6f2ea;
-    --sidebar-foreground: #1f1d1a;
-    --sidebar-primary: #1f1d1a;
-    --sidebar-primary-foreground: #faf7f2;
+    --sidebar: #f7f8fb;
+    --sidebar-foreground: #1f1f24;
+    --sidebar-primary: #2a2d42;
+    --sidebar-primary-foreground: #ffffff;
     --sidebar-accent: #ffffff;
-    --sidebar-accent-foreground: #1f1d1a;
-    --sidebar-border: #e9e3d8;
-    --sidebar-ring: #6a4cff;
-    --brand: #6a4cff;
+    --sidebar-accent-foreground: #1f1f24;
+    --sidebar-border: #e5e6ec;
+    --sidebar-ring: #3333cc;
+    --brand: #3333cc;
     --success: #2f7d4f;
     --success-soft: #e4f3ea;
     --warn-soft: #fcebdf;
@@ -153,22 +162,40 @@
     }
   h1, h2, h3 {
     @apply font-heading;
+    font-weight: 400;
+    font-synthesis: none;
     text-wrap: balance;
     }
 }
 
 @layer components {
+  /* Early sky behind the page: palest at the very top so the header stays quiet, deepest behind Pendy, then paper. */
+  .dawn { position: absolute; inset: 0 0 auto; height: 46rem; pointer-events: none; mask-image: linear-gradient(#000 55%, transparent); background:
+    linear-gradient(180deg, #fcfcfc 0%, rgb(252 252 252 / 0.62) 4.5rem, rgb(252 252 252 / 0.22) 9rem, rgb(252 252 252 / 0) 15rem),
+    radial-gradient(38rem 20rem at 50% 11rem, #a3b5fd 0%, rgb(176 192 255 / 0.65) 45%, rgb(200 212 255 / 0) 100%),
+    radial-gradient(90% 34rem at 50% 9rem, #ccd8ff 0%, #e3eaff 50%, rgb(252 252 252 / 0) 100%); }
+  .dawn[data-low='true'] { height: 24rem; opacity: 0.55; }
+
+  /* A line of small print held between two rules that fade at the ends. */
+  .ruled { position: relative; padding: 0.55rem 2.25rem; font-size: 1rem; letter-spacing: 0.02em; color: var(--accent-foreground); }
+  .ruled::before, .ruled::after { content: ''; position: absolute; inset-inline: 0; height: 1px; background: linear-gradient(90deg, transparent, rgb(51 51 204 / 0.65), transparent); }
+  .ruled::before { top: 0; } .ruled::after { bottom: 0; }
+
+  .night { background: linear-gradient(180deg, #1b1c4b 0%, #2a2c8c 60%, #3b41b8 100%); color: #f5f6ff; }
+
   .press { transition: transform 160ms var(--ease-out), background-color 160ms ease, border-color 160ms ease; }
   .press:active { transform: scale(0.97); }
 
   .site-wide { width: 100%; max-width: 68rem; margin-inline: auto; padding-inline: 1.25rem; }
-  .site-title { font-size: clamp(2.1rem, 5.4vw, 3.75rem); font-weight: 700; line-height: 1.02; letter-spacing: -0.025em; margin: 0; }
+  .site-title { font-size: clamp(2.1rem, 5.4vw, 3.75rem); font-weight: 400; line-height: 1.08; letter-spacing: -0.025em; margin: 0; }
   .say-it { display: flex; flex-direction: column; text-align: left; padding: 0.7rem 1.1rem; border: 1px solid var(--border); border-radius: 1.1rem; background: var(--card); }
   @media (hover: hover) and (pointer: fine) { .say-it:hover { border-color: var(--brand); background: var(--accent); } }
 
   /* The story: four scenes that explain Pendy. Parts arrive in the order you should read them. */
-  .story-stage { display: grid; min-height: 33rem; border-radius: 2rem; background: var(--accent); overflow: hidden; }
-  .scene { display: grid; place-items: center; padding: 1.5rem; }
+  .story-stage { position: relative; display: grid; min-height: 33rem; border-radius: 1.5rem; overflow: hidden; box-shadow: inset 0 0 0 1px rgb(51 51 204 / 0.1); background:
+    radial-gradient(70% 90% at 0% 100%, #8f9ffa 0%, rgb(176 190 255 / 0.7) 45%, transparent 80%),
+    linear-gradient(180deg, #b9c8ff 0%, #dbe4ff 55%, #eef2ff 100%); }
+  .scene { position: relative; display: grid; place-items: center; padding: 1.5rem; }
   .part { animation: part 420ms var(--ease-out) both; }
   .word { animation: word 260ms ease both; }
   .drop-in { animation: drop-in 520ms var(--ease-out) both; }

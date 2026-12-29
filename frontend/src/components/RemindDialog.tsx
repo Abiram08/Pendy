@@ -35,7 +35,7 @@ export function RemindDialog({ remember: r, canEmail, onClose }: { remember: Rem
   return (
     <Modal onClose={onClose} label="Reminders">
       <div className="pr-6">
-        <h2 className="text-xl font-semibold">Close the tab. Pendy still remembers.</h2>
+        <h2 className="text-xl">Close the tab. Pendy still remembers.</h2>
         <p className="text-muted-foreground">
           It nudges you when a task is due, and tells you when something it's working on is ready. Only you get these. It never messages anyone else.
         </p>

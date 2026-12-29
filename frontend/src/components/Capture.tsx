@@ -155,13 +155,14 @@ export function Capture({
   const wide = !small && !ready
 
   return (
-    <section className={cn('flex flex-col items-center', small ? 'gap-3' : 'gap-6 pt-[6vh]')} aria-label="Add tasks">
+    <section className={cn('flex flex-col items-center', small ? 'gap-3' : 'gap-6 pt-[4vh]')} aria-label="Add tasks">
       {!small && (
         <>
-          <Mascot mood={busy ? 'thinking' : rec.recording ? 'happy' : 'idle'} size={124} />
+          <Mascot mood={busy ? 'thinking' : rec.recording ? 'happy' : 'idle'} size={116} />
           <div className="text-center">
+            <p className="ruled mx-auto mb-5 w-max max-w-full">The to-do list that does the to-dos</p>
             <h1
-              className="flex min-h-[2.3em] items-center justify-center text-[2.6rem] leading-[1.12] font-bold tracking-tight sm:min-h-[1.2em] sm:text-6xl sm:whitespace-nowrap"
+              className="flex min-h-[2.3em] items-center justify-center text-[2.6rem] leading-[1.12] tracking-tight sm:text-5xl lg:min-h-[1.2em] lg:text-6xl lg:whitespace-nowrap"
               aria-label={ASK[0]}
             >
               <span key={ask} className="part" aria-hidden>
@@ -177,7 +178,7 @@ export function Capture({
 
       <form
         className={cn(
-          'w-full rounded-3xl border bg-card p-3 shadow-sm transition-[box-shadow,border-color] duration-200 focus-within:border-brand/50 focus-within:shadow-lg',
+          'w-full rounded-3xl border bg-card p-3 shadow-[0_1px_2px_rgb(30_32_51/0.06),0_12px_40px_-12px_rgb(51_51_204/0.22)] transition-[box-shadow,border-color] duration-200 focus-within:border-brand/50 focus-within:shadow-lg',
           rec.recording && 'border-brand ring-4 ring-brand/15',
         )}
         onSubmit={(e) => {
@@ -263,7 +264,7 @@ export function Capture({
             size={wide ? 'lg' : 'icon-lg'}
             disabled={!!busy}
             onClick={() => void talk()}
-            className={cn('rounded-full bg-brand text-white hover:bg-brand/90', wide && 'px-5', rec.recording && 'animate-pulse')}
+            className={cn('bg-brand text-white', wide && 'px-5', rec.recording && 'animate-pulse')}
             aria-label={rec.recording ? 'Stop and sort it out' : 'Speak, in any language'}
             title="Speech to text by Sarvam Saaras"
           >

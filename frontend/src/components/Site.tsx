@@ -1,6 +1,7 @@
 import { ArrowUpIcon, CheckIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { LANGS } from '../lib/langs'
+import { Arches, Spark } from './Arches'
 import { Mascot } from './Mascot'
 import { Story } from './Story'
 
@@ -79,29 +80,33 @@ export function Site({ onTry }: { onTry: (text: string) => void }) {
             <li key={l.code}>
               <button type="button" lang={l.code.slice(0, 2)} onClick={() => onTry(SAY[l.code])} className="press say-it">
                 <span className="text-xs text-muted-foreground">{l.native}</span>
-                <span className="font-heading text-lg leading-snug font-medium sm:text-xl">{SAY[l.code]}</span>
+                <span className="font-heading text-lg leading-snug sm:text-xl">{SAY[l.code]}</span>
               </button>
             </li>
           ))}
         </ul>
       </section>
 
-      <section className="bg-[#1d1147] text-[#f4efff]" aria-labelledby="honest">
+      <section aria-labelledby="honest">
+        <Arches width={240} className="block text-[#1b1c4b]" />
+        <div className="night">
         <div className="site-wide py-20 sm:py-28">
           <h2 id="honest" className="site-title max-w-3xl">
             It never presses send. That one’s yours.
           </h2>
-          <p className="mt-4 max-w-xl text-lg text-[#c9bcf5]">
+          <p className="mt-4 max-w-xl text-lg text-[#d5dbff]">
             Pendy opens your own email or WhatsApp with everything filled in. It can’t send, submit or pay, even if you ask nicely.
           </p>
           <dl className="mt-14 grid gap-10 md:grid-cols-3">
             {HONEST.map(([t, d]) => (
               <div key={t}>
-                <dt className="font-heading text-2xl font-semibold">{t}</dt>
-                <dd className="mt-2 text-[#c9bcf5]">{d}</dd>
+                <Spark className="mb-4 size-5 text-[#9fb0ff]" />
+                <dt className="font-heading text-2xl">{t}</dt>
+                <dd className="mt-2 text-[#d5dbff]">{d}</dd>
               </div>
             ))}
           </dl>
+        </div>
         </div>
       </section>
 
@@ -115,21 +120,28 @@ export function Site({ onTry }: { onTry: (text: string) => void }) {
         <dl className="divide-y">
           {PRODUCTS.map(([name, job]) => (
             <div key={name} className="grid gap-x-6 py-3.5 sm:grid-cols-[11rem_1fr]">
-              <dt className="font-heading text-lg font-semibold">{name}</dt>
+              <dt className="font-heading text-lg">{name}</dt>
               <dd className="text-muted-foreground sm:pt-0.5">{job}</dd>
             </div>
           ))}
         </dl>
       </section>
 
-      <section className="site-wide flex flex-col items-center pb-8 text-center" aria-labelledby="end">
-        <Mascot mood="sleepy" size={120} />
-        <h2 id="end" className="site-title mt-8 max-w-2xl">
+      <section className="site-wide" aria-labelledby="end">
+        <div className="story-stage flex! flex-col items-center px-6 pt-16 text-center">
+        <h2 id="end" className="site-title max-w-2xl">
           You read this whole page to avoid something.
         </h2>
-        <Button size="lg" className="mt-8 h-12 rounded-full bg-brand px-7 text-base text-white hover:bg-brand/90" onClick={() => onTry('')}>
+        <Button size="lg" className="mt-8 mb-14 h-12 px-7 text-base" onClick={() => onTry('')}>
           <ArrowUpIcon /> Fine, let’s do it
         </Button>
+          <div className="relative mt-auto flex w-full justify-center">
+            <Arches width={300} className="absolute bottom-0 left-1/2 w-[80rem] -translate-x-1/2 text-[#8fa3fb]" />
+            <span className="relative translate-y-6">
+              <Mascot mood="sleepy" size={150} />
+            </span>
+          </div>
+        </div>
       </section>
     </div>
   )
@@ -138,13 +150,13 @@ export function Site({ onTry }: { onTry: (text: string) => void }) {
 function Deal({ title, items, mark }: { title: string; items: string[][]; mark: React.ReactNode }) {
   return (
     <div>
-      <h3 className="text-base font-medium text-muted-foreground">{title}</h3>
+      <h3 className="text-base text-muted-foreground">{title}</h3>
       <ul className="mt-5 space-y-5">
         {items.map(([name, how]) => (
           <li key={name} className="flex gap-4">
             {mark}
             <div>
-              <p className="font-heading text-2xl leading-tight font-semibold">{name}</p>
+              <p className="font-heading text-2xl leading-tight">{name}</p>
               <p className="mt-1 text-muted-foreground">{how}</p>
             </div>
           </li>

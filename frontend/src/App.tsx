@@ -18,7 +18,7 @@ import { TaskRow, type RowActions } from './components/TaskRow'
 import { TaskSheet } from './components/TaskSheet'
 import { useActivity } from './lib/activity'
 import { cn } from '@/lib/utils'
-import { getJSON, todayISO } from './lib/api'
+import { getJSON, hasInvite, todayISO } from './lib/api'
 import { company, outgoing } from './lib/apply'
 import { friendlyDate, friendlyDateTime } from './lib/dates'
 import { LANGS } from './lib/langs'
@@ -41,6 +41,7 @@ interface Health {
   key_set: boolean
   push_key: string
   email: boolean
+  invite_only: boolean
 }
 
 /** What is open on top of the list. The first kind acts on one task. */
@@ -211,14 +212,15 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion="user" transition={{ duration: 0.32, ease: [0.23, 1, 0.32, 1] }}>
-    <div className="flex min-h-dvh flex-col bg-background">
+    <div className="relative isolate flex min-h-dvh flex-col bg-background">
+      <div className="dawn -z-10" data-low={!empty} aria-hidden />
       <header className={cn('mx-auto flex w-full flex-wrap items-center gap-1 px-4 py-3', empty ? 'max-w-[68rem] sm:px-5' : 'max-w-2xl')}>
-        <span className="flex items-center gap-2 font-heading text-xl font-bold tracking-tight">
+        <span className="flex items-center gap-2 font-heading text-xl tracking-tight">
           <Mascot size={30} still /> Pendy
         </span>
         <span className="flex-1" />
         <Select value={lang} onValueChange={setLang}>
-          <SelectTrigger size="sm" className="border-0 bg-transparent shadow-none" aria-label="Language Pendy speaks">
+          <SelectTrigger size="sm" className="rounded-full border-0 bg-transparent shadow-none hover:bg-accent" aria-label="Language Pendy speaks">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -241,6 +243,11 @@ export default function App() {
         {(offline || health?.key_set === false) && (
           <p className="rounded-xl bg-warn-soft px-4 py-2 text-sm text-destructive" role="alert">
             {offline ? 'Pendy is waking up. This can take a minute.' : "This server has no Sarvam API key yet, so Pendy can't think."}
+          </p>
+        )}
+        {health?.invite_only && !hasInvite() && (
+          <p className="rounded-xl bg-warn-soft px-4 py-2 text-sm text-destructive" role="alert">
+            Look around all you like. To put Pendy to work, open it with the invite link, because it runs on a small shared budget.
           </p>
         )}
         <Capture lang={lang} small={!empty} text={draft} setText={setDraft} onTasks={captured} onJob={(post) => setDialog({ kind: 'job', post })} />
@@ -269,7 +276,7 @@ export default function App() {
           lanes[id].length === 0 ? null : (
             <section key={id} aria-label={title}>
               <div className="mb-2 flex min-h-8 flex-wrap items-center gap-x-2 gap-y-1 px-1">
-                <h2 className="mb-0 text-base font-semibold">{title}</h2>
+                <h2 className="mb-0 text-base">{title}</h2>
                 <span className="text-sm text-muted-foreground">{help}</span>
                 {id === 'pendy' && lanes.pendy.length > 1 && (
                   <Button size="sm" className="ml-auto rounded-full" onClick={() => lanes.pendy.forEach((x) => agents.start(x.task))}>
@@ -317,7 +324,7 @@ export default function App() {
         <a className="text-inherit hover:text-foreground" href="https://github.com/Abiram08/Pendy" target="_blank" rel="noreferrer">
           Code on GitHub
         </a>
-        <span>Made for the Sarvam Year-End Hackathon</span>
+        <span>Made for the Sarvam Year-End Hackathon. Not an official Sarvam product.</span>
       </footer>
 
       {dialog?.kind === 'remind' && <RemindDialog remember={remember} canEmail={!!health?.email} onClose={close} />}

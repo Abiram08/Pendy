@@ -1,13 +1,13 @@
 :root {
-  --p-paper: #faf7f2;
+  --p-paper: #fcfcfc;
   --p-card: #ffffff;
-  --p-ink: #1f1d1a;
-  --p-ink-2: #4a463f;
-  --p-muted: #8a8378;
-  --p-line: #e9e3d8;
-  --p-accent: #6a4cff;
-  --p-accent-ink: #4a2fc9;
-  --p-accent-soft: #efeaff;
+  --p-ink: #1f1f24;
+  --p-ink-2: #44464f;
+  --p-muted: #6a6d7a;
+  --p-line: #e5e6ec;
+  --p-accent: #3333cc;
+  --p-accent-ink: #212191;
+  --p-accent-soft: #eceffe;
   --p-good: #2f7d4f;
   --p-good-soft: #e4f3ea;
   --p-warn: #b4541a;
@@ -28,7 +28,7 @@ button { cursor: pointer; }
 button:disabled { cursor: default; }
 input[type='time'], input[type='date'], input[type='datetime-local'] { border: 1px solid var(--p-line); border-radius: 8px; padding: 0.35rem 0.5rem; background: var(--p-card); }
 input[type='checkbox'], input[type='range'] { accent-color: var(--p-accent); }
-h2 { font-size: 1.5rem; font-weight: 650; letter-spacing: -0.01em; margin-bottom: 0.5rem; }
+h2 { font-size: 1.6rem; font-weight: 400; letter-spacing: -0.01em; margin-bottom: 0.5rem; }
 code, kbd, pre { font-family: ui-monospace, 'SFMono-Regular', Consolas, monospace; font-size: 0.85em; }
 kbd { border: 1px solid var(--p-line); border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; background: var(--p-card); }
 code { background: var(--p-accent-soft); color: var(--p-accent-ink); padding: 1px 5px; border-radius: 4px; }

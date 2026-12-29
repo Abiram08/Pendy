@@ -13,7 +13,7 @@ const BLOB = (() => {
   return `M${pts.join('L')}Z`
 })()
 
-const COLORS = { core: '#3d22d8', body: '#6f4dff', edge: '#c8b6ff', rim: '#ffc6ef' }
+const COLORS = { core: '#2424b4', body: '#5458f0', edge: '#b4c0ff', rim: '#dfe5ff' }
 
 /** Eyes drift toward the pointer, so Pendy looks at what you're doing. */
 function useLook(ref: React.RefObject<SVGSVGElement | null>, on: boolean) {
