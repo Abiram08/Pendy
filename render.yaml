@@ -7,6 +7,9 @@ services:
     envVars:
       - key: SARVAM_API_KEY
         sync: false
+      # Only links ending in ?code=<this> can spend credits.
+      - key: INVITE_CODE
+        sync: false
       - key: DAILY_CALL_CAP
         value: "400"
       # Signs push notifications. Made once, then kept.

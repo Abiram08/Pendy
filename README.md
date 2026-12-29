@@ -84,6 +84,10 @@ Ideas borrowed from other apps: agent-loop safeguards from [nanobot](https://git
 
 ## How it works
 
+[![Architecture: six steps and eight Sarvam products](docs/architecture.png)](docs/ARCHITECTURE.md)
+
+The full design is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
 - **Agent runs live on the server.** `runs.py` records every event. The page follows a run and can rejoin it at the exact event it last saw, so a closed tab loses nothing.
 - **Reminders are a sorted list of due times** in SQLite or Upstash Redis. `reminders.py` checks it every 20 seconds, removes an entry before sending so two servers never send twice, and nudges once more three hours later, never at night.
 - **Notifications use Web Push**, encrypted for one browser. No account and no app install. On an iPhone, add Pendy to the Home Screen first.
@@ -120,7 +124,7 @@ docker build -t pendy .
 docker run -p 8000:8000 -e SARVAM_API_KEY=your_key pendy   # open http://localhost:8000
 ```
 
-On Render, `render.yaml` sets this up. Add `SARVAM_API_KEY` in the dashboard. Two limits of a free host matter here:
+On Render, `render.yaml` sets this up. It asks for `SARVAM_API_KEY` and an `INVITE_CODE`. Two limits of a free host matter here:
 - **It sleeps after a quiet spell**, and a sleeping server can't send reminders. Late ones go out when it wakes. Use an always-on plan for reminders on time.
 - **It has no lasting disk.** After a restart, Pendy asks each open page for its reminders again. Add Upstash to keep them without that.
 
@@ -130,6 +134,7 @@ On Render, `render.yaml` sets this up. Add `SARVAM_API_KEY` in the dashboard. Tw
 |---|---|---|
 | `SARVAM_API_KEY` | (required) | Your Sarvam key. Never commit it. |
 | `DAILY_CALL_CAP` | `1500` | Total Sarvam calls per day across all visitors |
+| `INVITE_CODE` | empty | When set, only links ending in `?code=<it>` can use the AI. Others can look around. |
 | `PENDY_SECRET` | made from the Sarvam key | Signs push notifications. Render makes one up. |
 | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | empty | Keeps reminders and limits across restarts |
 | `BREVO_API_KEY`, `MAIL_FROM` | empty | Turns on email reminders. Hidden until both are set. |
@@ -141,7 +146,8 @@ On Render, `render.yaml` sets this up. Add `SARVAM_API_KEY` in the dashboard. Tw
 The live link spends real credits, so the server has:
 
 - **Limits per visitor, by the hour and by the day:** 40 and 150 AI calls, 12 and 30 agent runs, 30 and 100 voice calls, 6 and 15 document reads.
-- **A daily cap on all calls**, reset at midnight India time.
+- **An optional invite code.** Set `INVITE_CODE`, and share the link as `https://your-app/?code=your-code`.
+- **A daily cap on all calls**, reset at midnight India time. Without Upstash, it also starts again when a free server restarts.
 - **Size limits:** files up to 5 MB, voice clips up to 3 MB.
 - **A result cache,** so the sample post is read only once.
 
