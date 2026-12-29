@@ -11,6 +11,7 @@ import { JobDialog } from './components/JobDialog'
 import { LaterModal } from './components/LaterModal'
 import { Mascot } from './components/Mascot'
 import { MockDialog } from './components/MockDialog'
+import { Pixels } from './components/Pixels'
 import { ProfileDialog } from './components/ProfileDialog'
 import { RemindDialog } from './components/RemindDialog'
 import { SendSprint } from './components/SendSprint'
@@ -278,6 +279,7 @@ export default function App() {
     <MotionConfig reducedMotion="user" transition={{ duration: 0.32, ease: [0.23, 1, 0.32, 1] }}>
     <div className="relative isolate flex min-h-dvh flex-col bg-background">
       <div className="dawn -z-10" data-low={!empty} aria-hidden />
+      <Pixels column={empty || about ? 1088 : 672} />
       <header className={cn('mx-auto flex w-full flex-wrap items-center gap-1 px-4 py-3', empty ? 'max-w-[68rem] sm:px-5' : 'max-w-2xl')}>
         <span className="flex items-center gap-2 font-heading text-xl tracking-tight">
           <Mascot size={30} still /> Pendy
@@ -347,7 +349,7 @@ export default function App() {
                   onClick={() => setView(v)}
                   className={cn('rounded-full px-3 py-1.5 text-sm transition-colors', view === v ? 'bg-accent font-medium text-accent-foreground' : 'text-muted-foreground hover:text-foreground')}
                 >
-                  {label} <span className="tabular-nums opacity-70">{count(v)}</span>
+                  {label} <span className="tabular-nums">{count(v)}</span>
                 </button>
               ))}
             </div>

@@ -1,5 +1,5 @@
 import { ArrowUpIcon, BriefcaseIcon, Loader2Icon, MicIcon, PaperclipIcon, SquareIcon, XIcon } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
@@ -25,17 +25,6 @@ export interface Captured {
   tasks: Task[]
   summary: string
 }
-
-/** The same question in the languages people are most likely to answer in. */
-const ASK = [
-  'What are you avoiding?',
-  'आप क्या टाल रहे हैं?',
-  'எதைத் தள்ளிப் போடுகிறீர்கள்?',
-  'మీరు దేన్ని వాయిదా వేస్తున్నారు?',
-  'ನೀವು ಯಾವುದನ್ನು ಮುಂದೂಡುತ್ತಿದ್ದೀರಿ?',
-  'നിങ്ങൾ എന്താണ് മാറ്റിവയ്ക്കുന്നത്?',
-  'আপনি কী ফেলে রাখছেন?',
-]
 
 /** Made-up examples: names, amounts and dates are fictional. */
 const EXAMPLES = [
@@ -75,15 +64,8 @@ export function Capture({
   const [file, setFile] = useState<{ name: string; text: string } | null>(null)
   const [busy, setBusy] = useState('')
   const [err, setErr] = useState('')
-  const [ask, setAsk] = useState(0)
   const rec = useRecorder()
   const box = useRef<HTMLTextAreaElement>(null)
-
-  useEffect(() => {
-    if (small) return
-    const t = window.setInterval(() => setAsk((n) => (n + 1) % ASK.length), 3200)
-    return () => clearInterval(t)
-  }, [small])
 
   async function sort(said: string) {
     setErr('')
@@ -174,14 +156,7 @@ export function Capture({
           <Mascot mood={busy ? 'thinking' : rec.recording ? 'happy' : 'idle'} size={116} />
           <div className="text-center">
             <p className="ruled mx-auto mb-5 w-max max-w-full">The to-do list that does the to-dos</p>
-            <h1
-              className="flex min-h-[2.3em] items-center justify-center text-[2.6rem] leading-[1.12] tracking-tight sm:text-5xl lg:min-h-[1.2em] lg:text-6xl lg:whitespace-nowrap"
-              aria-label={ASK[0]}
-            >
-              <span key={ask} className="part" aria-hidden>
-                {ASK[ask]}
-              </span>
-            </h1>
+            <h1 className="text-[2.6rem] leading-[1.12] tracking-tight sm:text-5xl lg:text-6xl lg:whitespace-nowrap">What are you avoiding?</h1>
             <p className="mx-auto mt-3 max-w-md text-lg text-muted-foreground">
               Say all of it, in any language. Pendy does what it can, remembers the rest, and leaves you the last click.
             </p>
