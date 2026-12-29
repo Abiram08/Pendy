@@ -312,7 +312,7 @@ export default function App() {
           </p>
         )}
         {health?.invite_only && !hasInvite() && (
-          <p className="rounded-xl bg-warn-soft px-4 py-2 text-sm text-destructive" role="alert">
+          <p className="rounded-xl bg-accent px-4 py-2 text-sm text-accent-foreground" role="note">
             Look around all you like. To put Pendy to work, open it with the invite link, because it runs on a small shared budget.
           </p>
         )}
