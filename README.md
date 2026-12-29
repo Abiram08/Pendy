@@ -4,7 +4,7 @@
 
 Built for the Sarvam Year-End Hackathon, track **Stop Procrastinating**: *"Build an agent that gets everyday tasks done for you."*
 
-- Live link: _coming soon_
+- Live link: https://pendy.onrender.com (anyone can look around; the AI needs the invite link)
 - Demo video: _coming soon_
 
 ![Pendy's front page: one box that asks what you are avoiding](docs/pendy-home.png)
