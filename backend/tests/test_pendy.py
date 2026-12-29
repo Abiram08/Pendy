@@ -1,5 +1,6 @@
 import asyncio
 from datetime import date
+from urllib.parse import quote
 import json
 import time
 import uuid
@@ -379,3 +380,42 @@ def test_a_deadline_stays_with_its_own_task(monkeypatch):
 def test_page_is_told_when_the_server_forgot_it(client):
     body = {"device": str(uuid.uuid4()), "lang": "en-IN", "items": []}
     assert [client.post("/api/remember", json=body).json()["new"] for _ in range(2)] == [True, False]
+
+
+def test_invite_only_blocks_spending_but_not_looking(client, script, monkeypatch):
+    use, _ = script
+    monkeypatch.setattr(guard.config, "INVITE_CODE", "மாம்பழம் 7")
+    assert client.get("/api/health").json()["invite_only"] is True
+    assert client.post("/api/agent", json={"goal": "x"}).status_code == 403
+    assert client.post("/api/agent", json={"goal": "x"}, headers={"X-Pendy-Invite": "wrong"}).status_code == 403
+    use(call("finish", summary="ok", next_step=""))
+    assert client.post("/api/agent", json={"goal": "x"}, headers={"X-Pendy-Invite": quote("மாம்பழம் 7")}).status_code == 200
+
+
+@pytest.mark.parametrize("drops, works", [(2, True), (3, False)])
+def test_a_line_that_drops_mid_answer_is_tried_again(monkeypatch, drops, works):
+    calls = 0
+
+    async def flaky(method, url, **kwargs):
+        nonlocal calls
+        calls += 1
+        if calls <= drops:
+            raise httpx.ReadError("dropped")
+        return httpx.Response(200, json={})
+
+    async def no_wait(_):
+        return None
+
+    async def free():
+        return None
+
+    monkeypatch.setattr(sarvam.config, "SARVAM_API_KEY", "test")
+    monkeypatch.setattr(sarvam, "client", lambda: type("C", (), {"request": staticmethod(flaky)}))
+    monkeypatch.setattr(sarvam, "count_call", free)
+    monkeypatch.setattr(sarvam.asyncio, "sleep", no_wait)
+    if works:
+        assert asyncio.run(sarvam._request("POST", "/x")).status_code == 200
+    else:
+        with pytest.raises(sarvam.SarvamError, match="can't be reached"):
+            asyncio.run(sarvam._request("POST", "/x"))
+    assert calls == 3

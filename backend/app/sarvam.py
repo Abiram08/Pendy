@@ -52,21 +52,19 @@ async def _request(method: str, url: str, **kwargs) -> httpx.Response:
     for attempt in range(3):
         try:
             r = await client().request(method, url, headers=headers, **kwargs)
-        except httpx.ConnectError:
-            # Nothing was sent, so trying again can't do the work twice.
-            if attempt < 2:
-                await asyncio.sleep(1.5 * (attempt + 1))
-                continue
-            raise SarvamError(503, "can't be reached right now. Please try again.") from None
-        except httpx.TimeoutException:
-            raise SarvamError(503, "took too long to answer. Please try again.") from None
-        if r.status_code in RETRYABLE and attempt < 2:
+        except httpx.TimeoutException as exc:
+            if not isinstance(exc, httpx.ConnectTimeout):
+                raise SarvamError(503, "took too long to answer. Please try again.") from None
+        except httpx.TransportError:
+            pass  # A dropped line, even halfway through an answer. These calls only compute something, so asking again is safe.
+        else:
+            if r.status_code not in RETRYABLE or attempt == 2:
+                if r.status_code >= 400:
+                    raise SarvamError(r.status_code, _error_text(r))
+                return r
+        if attempt < 2:
             await asyncio.sleep(1.5 * (attempt + 1))
-            continue
-        if r.status_code >= 400:
-            raise SarvamError(r.status_code, _error_text(r))
-        return r
-    raise SarvamError(503, "Sarvam is busy, try again.")
+    raise SarvamError(503, "can't be reached right now. Please try again.")
 
 
 def _parse_json(text: str) -> dict:

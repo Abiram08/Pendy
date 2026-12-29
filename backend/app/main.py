@@ -179,7 +179,8 @@ class TranslateIn(BaseModel):
 
 @app.api_route("/api/health", methods=["GET", "HEAD"])
 async def health():
-    return {"ok": True, "key_set": bool(config.SARVAM_API_KEY), "push_key": notify.PUBLIC_KEY, "email": config.MAIL_READY}
+    return {"ok": True, "key_set": bool(config.SARVAM_API_KEY), "push_key": notify.PUBLIC_KEY, "email": config.MAIL_READY,
+            "invite_only": bool(config.INVITE_CODE)}
 
 
 # ---------- Capture ----------

@@ -19,6 +19,8 @@ TTS_MODEL = "bulbul:v3"
 TRANSLATE_MODEL = "sarvam-translate:v1"
 
 DAILY_CALL_CAP = int(os.getenv("DAILY_CALL_CAP", "1500"))
+# When set, only people who opened the link with ?code=<this> can spend credits. Everyone else can still look around.
+INVITE_CODE = os.getenv("INVITE_CODE", "").strip()
 
 # Where reminders, finished runs and limits live. Upstash keeps them across restarts; without it, a local file.
 UPSTASH_URL = os.getenv("UPSTASH_REDIS_REST_URL", "").strip()

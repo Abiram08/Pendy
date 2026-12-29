@@ -1,10 +1,12 @@
 """Protects the shared credit pool: per-visitor limits, a daily cap and a small result cache."""
 
 import hashlib
+import hmac
 import json
 import os
 import time
 from collections import OrderedDict
+from urllib.parse import unquote
 
 from fastapi import HTTPException, Request
 
@@ -36,8 +38,16 @@ def _wait(seconds: float) -> str:
     return f"{minutes} minute{'s' if minutes > 1 else ''}" if minutes < 60 else f"{round(minutes / 60)} hours"
 
 
+def _invited(request: Request) -> bool:
+    given = unquote(request.headers.get("x-pendy-invite", ""))
+    return not config.INVITE_CODE or hmac.compare_digest(given.encode(), config.INVITE_CODE.encode())
+
+
 def limit(bucket: str):
     async def dependency(request: Request):
+        # The buttons on a notification work without the page, so they can't carry the code. They also spend nothing.
+        if request.url.path != "/api/remember/act" and not _invited(request):
+            raise HTTPException(403, "This Pendy is invite-only, to protect a small shared budget. Open it with the invite link.")
         who, now = _visitor(request), time.time()
         for allowed, window in LIMITS[bucket]:
             if await count(f"rl:{bucket}:{window}:{int(now // window)}:{who}", window) > allowed:
