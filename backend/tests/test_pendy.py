@@ -407,6 +407,25 @@ def test_a_task_repeats_only_when_they_said_so(monkeypatch):
     assert [(i["repeat"], i["due"]) for i in out["items"]] == [("day", "2026-12-29"), ("week", "2027-01-03"), ("", "")]
 
 
+def test_a_blank_form_is_asked_for_again(monkeypatch):
+    sent = []
+
+    async def fake(method, path, **kw):
+        sent.append(kw["json"])
+        text = json.dumps({"title": "Apply", "skills": []} if len(sent) > 1 else {"title": "", "skills": []})
+
+        class Reply:
+            def json(self):
+                return {"choices": [{"message": {"content": text}, "finish_reason": "stop"}]}
+
+        return Reply()
+
+    monkeypatch.setattr(sarvam, "_request", fake)
+    out = asyncio.run(sarvam.chat([], schema={"type": "object"}, reasoning="low"))
+    assert out["title"] == "Apply"
+    assert [b["reasoning_effort"] for b in sent] == ["none", "none"]
+
+
 def test_steps_come_back_clean(client, monkeypatch):
     async def fake(*_, **__):
         return {"steps": ["1. Open the notes", "- Read page one", "...", "", "3) Try 2 questions"]}

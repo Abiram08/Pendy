@@ -80,8 +80,7 @@ async def read_job(post: str, resume: str, role: str, today: str, lang: str) -> 
             },
         ],
         schema=schema,
-        # Not "medium": with a JSON schema the API skips reasoning anyway, and medium sometimes returns "..." placeholders.
-        reasoning="low",
+        reasoning="none",
         temperature=0.1,
         max_tokens=6000,
     )
@@ -376,7 +375,8 @@ async def grade_answer(question: str, rubric: str, answer: str, lang: str) -> di
                 "content": (
                     f"Question: {question}\nGood answer covers: {rubric}\nStudent said: {answer}\n"
                     f"Their answer was rated '{MOCK_LEVELS[level]}'. Be kind and specific. "
-                    "went_well: one line. improve: one or two concrete lines. "
+                    "went_well: one line about something in the answer that fits the question. If nothing does, say only that starting to "
+                    "speak is the hard part, and never praise words that have nothing to do with the question. improve: one or two concrete lines. "
                     "stronger_answer: a model answer they could say in about 30 seconds."
                 ),
             },

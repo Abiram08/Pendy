@@ -95,6 +95,9 @@ async def chat(
         "max_tokens": max_tokens,
         "temperature": temperature,
     }
+    if schema and reasoning:
+        # Any other effort with a schema gives blank, padded or wrong fields (tested 29 Dec 2026), and never reasons anyway.
+        reasoning = "none"
     if reasoning:
         body["reasoning_effort"] = reasoning
     if schema:
@@ -116,7 +119,10 @@ async def chat(
                 return content.strip()
             if re.search(r':\s*"(\.\.\.|…)"', content):  # placeholder answers ("...") are not answers
                 raise SarvamError(502, "The model returned placeholders.")
-            return _parse_json(content)
+            answer = _parse_json(content)
+            if not any(v or v is False or v == 0 for v in answer.values()):
+                raise SarvamError(502, "The model filled nothing in.")
+            return answer
         except (ValueError, SarvamError):
             log.warning("chat answer unusable (finish_reason=%s, %d chars)", choice.get("finish_reason"), len(content))
             if attempt or not schema:
