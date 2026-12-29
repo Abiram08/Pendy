@@ -7,6 +7,13 @@ export interface AgentQuestion {
   options?: string[]
 }
 
+/** What the second model said about a draft. */
+export interface DraftCheck {
+  ok: boolean
+  summary: string
+  issues: { what: string; in_draft: string; expected: string }[]
+}
+
 export type AgentEvent =
   | { type: 'thinking' }
   | { type: 'say'; text: string }
@@ -18,15 +25,15 @@ export type AgentEvent =
       kind: string
       title: string
       content: string
-      check?: { ok: boolean; summary: string; issues: { what: string; in_draft: string; expected: string }[] }
+      check?: DraftCheck
     }
-  | { type: 'message'; channel: 'whatsapp' | 'email' | 'sms'; to: string; subject: string; body: string }
+  | { type: 'message'; channel: 'whatsapp' | 'email' | 'sms'; to: string; subject: string; body: string; check?: DraftCheck }
   | { type: 'calc'; expression: string; result: string }
   | { type: 'subtasks'; items: { title: string; due: string }[] }
   | { type: 'prep'; items: PrepItem[] }
   | { type: 'reminder'; when: string; note: string }
   | { type: 'translation'; target: string; text: string }
-  | { type: 'done'; summary: string; next_step: string; audio?: string | null }
+  | { type: 'done'; summary: string; next_step: string }
   | { type: 'state'; messages: unknown[]; docs_checked: number }
   | { type: 'run'; id: string }
   | { type: 'tool'; name: string }
@@ -106,7 +113,7 @@ export function reduceRun(r: AgentState, e: AgentEvent): AgentState {
     case 'ask':
       return { ...r, status: 'asking', pendingId: e.id, questions: e.questions, events: [...r.events, e] }
     case 'done':
-      return { ...r, status: 'done', events: [...r.events, { ...e, audio: undefined }] }
+      return { ...r, status: 'done', events: [...r.events, e] }
     case 'error':
       return { ...r, status: 'error', events: [...r.events, e] }
     default:
@@ -150,6 +157,12 @@ export async function streamAgent(from: object | { runId: string; after: number 
     }
   }
   if (buffer.trim()) onEvent(JSON.parse(buffer) as AgentEvent)
+}
+
+/** Many laptops have no mail app set up, so a plain email link does nothing there. Gmail in the browser always opens. */
+export function gmailLink(m: Extract<AgentEvent, { type: 'message' }>): string {
+  const q = new URLSearchParams({ view: 'cm', fs: '1', to: m.to.includes('@') ? m.to : '', su: m.subject, body: m.body })
+  return `https://mail.google.com/mail/?${q}`
 }
 
 export function messageLink(m: Extract<AgentEvent, { type: 'message' }>): string {

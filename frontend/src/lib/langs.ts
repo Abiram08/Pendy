@@ -30,5 +30,8 @@ const SCRIPTS: [RegExp, LangCode][] = [
   [/[\u0B00-\u0B7F]/, 'od-IN'],
 ]
 
-/** The voice to read a text in, from the letters it is written with. */
-export const voiceFor = (text: string): LangCode => SCRIPTS.find(([re]) => re.test(text))?.[1] ?? 'en-IN'
+/** The voice to read a text in, from the letters it is written with. Hindi and Marathi share letters, so the hint decides. */
+export function voiceFor(text: string, hint = ''): LangCode {
+  const code = SCRIPTS.find(([re]) => re.test(text))?.[1] ?? 'en-IN'
+  return code === 'hi-IN' && hint === 'mr-IN' ? 'mr-IN' : code
+}

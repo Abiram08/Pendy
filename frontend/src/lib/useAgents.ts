@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { playBase64 } from './api'
+import { speak } from './api'
 import { newAgent, reduceRun, RunGone, streamAgent, type AgentEvent, type AgentState } from './agent'
 import { company } from './apply'
 import { deviceId } from './remember'
@@ -9,8 +9,8 @@ import { prepTasks } from './tasks'
 /** What Pendy is doing right now, from the tool it just started. */
 const WORKING: Record<string, string> = {
   make_plan: 'Making a plan…',
-  write_document: 'Writing it, then a second model checks it…',
-  prepare_message: 'Getting the message ready for you to send…',
+  write_document: 'Writing it up, then a second model checks it…',
+  prepare_message: 'Writing it, then a second model checks it…',
   calculate: 'Doing the maths…',
   add_subtasks: 'Noting what is left for you…',
   prep_plan: 'Building your day-by-day prep plan…',
@@ -56,6 +56,7 @@ export function useAgents(deps: Deps) {
   const effects = (task: Task, e: AgentEvent) => {
     const { update, add, remove, note, tasks, visible } = ref.current
     if (e.type === 'document') update(task.id, { draft: { subject: e.title, body: e.content }, check: e.check })
+    else if (e.type === 'message') update(task.id, { check: e.check })
     else if (e.type === 'prep') {
       tasks.filter((t) => t.parentId === task.id && !t.done).forEach((t) => remove(t.id))
       prepTasks(e.items, task, tasks).forEach(add)
@@ -69,7 +70,7 @@ export function useAgents(deps: Deps) {
     else if (e.type === 'done') {
       update(task.id, { readyAt: Date.now() })
       note(`${name(task)}: everything Pendy can do is ready. Your turn.`)
-      if (e.audio && visible === task.id) playBase64(e.audio)
+      if (visible === task.id) speak(`${e.summary} ${e.next_step}`, task.lang ?? ref.current.lang).catch(() => {})
     } else if (e.type === 'error') note(`${name(task)}: Pendy stopped (${e.message}).`)
   }
 

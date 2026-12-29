@@ -54,16 +54,19 @@ const looksLikeJob = (text: string) => /\b(cgpa|ctc|stipend|internship|hiring|el
 export function Capture({
   lang,
   small,
+  text,
+  setText,
   onTasks,
   onJob,
 }: {
   lang: string
+  text: string
+  setText: (text: string) => void
   /** Once there are tasks, the box steps back and lets the list lead. */
   small: boolean
   onTasks: (c: Captured) => void
   onJob: (post: string) => void
 }) {
-  const [text, setText] = useState('')
   const [file, setFile] = useState<{ name: string; text: string } | null>(null)
   const [busy, setBusy] = useState('')
   const [err, setErr] = useState('')
@@ -129,7 +132,7 @@ export function Capture({
       setText(said)
       await sort(said)
     } catch (e) {
-      setErr(e instanceof DOMException ? 'Pendy needs the microphone for this. Allow it in your browser, or type instead.' : errorText(e))
+      setErr(errorText(e))
       setBusy('')
     }
   }
@@ -152,20 +155,20 @@ export function Capture({
   const wide = !small && !ready
 
   return (
-    <section className={cn('flex flex-col items-center', small ? 'gap-3' : 'gap-6 pt-[7vh]')} aria-label="Add tasks">
+    <section className={cn('flex flex-col items-center', small ? 'gap-3' : 'gap-6 pt-[6vh]')} aria-label="Add tasks">
       {!small && (
         <>
-          <Mascot mood={busy ? 'thinking' : rec.recording ? 'happy' : 'idle'} size={112} />
+          <Mascot mood={busy ? 'thinking' : rec.recording ? 'happy' : 'idle'} size={124} />
           <div className="text-center">
             <h1
-              className="flex min-h-[2.8em] items-center justify-center text-3xl leading-snug font-semibold tracking-tight sm:min-h-[1.4em] sm:text-4xl"
+              className="flex min-h-[2.3em] items-center justify-center text-[2.6rem] leading-[1.12] font-bold tracking-tight sm:min-h-[1.2em] sm:text-6xl sm:whitespace-nowrap"
               aria-label={ASK[0]}
             >
-              <span key={ask} className="animate-in duration-500 fade-in slide-in-from-bottom-2" aria-hidden>
+              <span key={ask} className="part" aria-hidden>
                 {ASK[ask]}
               </span>
             </h1>
-            <p className="mx-auto mt-2 max-w-md text-muted-foreground">
+            <p className="mx-auto mt-3 max-w-md text-lg text-muted-foreground">
               Say all of it, in any language. Pendy does what it can, remembers the rest, and leaves you the last click.
             </p>
           </div>
@@ -174,7 +177,7 @@ export function Capture({
 
       <form
         className={cn(
-          'w-full rounded-3xl border bg-card p-3 shadow-sm transition-shadow focus-within:shadow-md',
+          'w-full rounded-3xl border bg-card p-3 shadow-sm transition-[box-shadow,border-color] duration-200 focus-within:border-brand/50 focus-within:shadow-lg',
           rec.recording && 'border-brand ring-4 ring-brand/15',
         )}
         onSubmit={(e) => {
@@ -198,6 +201,7 @@ export function Capture({
           </div>
         )}
         <Textarea
+          id="dump"
           ref={box}
           rows={small ? 1 : 3}
           value={text}

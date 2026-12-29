@@ -1,5 +1,6 @@
 import { BellIcon, BellRingIcon, ChevronDownIcon, SparklesIcon, UserIcon } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { LayoutGroup, MotionConfig } from 'motion/react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -12,9 +13,11 @@ import { MockDialog } from './components/MockDialog'
 import { ProfileDialog } from './components/ProfileDialog'
 import { RemindDialog } from './components/RemindDialog'
 import { SendSprint } from './components/SendSprint'
+import { Site } from './components/Site'
 import { TaskRow, type RowActions } from './components/TaskRow'
 import { TaskSheet } from './components/TaskSheet'
 import { useActivity } from './lib/activity'
+import { cn } from '@/lib/utils'
 import { getJSON, todayISO } from './lib/api'
 import { company, outgoing } from './lib/apply'
 import { friendlyDate, friendlyDateTime } from './lib/dates'
@@ -51,20 +54,41 @@ export default function App() {
   const { log } = useActivity()
   const [health, setHealth] = useState<Health | null>(null)
   const [offline, setOffline] = useState(false)
-  const [toast, setToast] = useState('')
+  const [toast, setToast] = useState({ text: '', open: false })
+  const toastTimer = useRef(0)
+  const [draft, setDraft] = useState('')
+  const [about, setAbout] = useState(false)
   const [summary, setSummary] = useState('')
   const [dialog, setDialog] = useState<Dialog>(null)
   const close = () => setDialog(null)
 
   useEffect(() => {
-    getJSON<Health>('/api/health')
-      .then(setHealth)
-      .catch(() => setOffline(true))
+    let live = true
+    let timer = 0
+    const knock = () =>
+      getJSON<Health>('/api/health')
+        .then((h) => {
+          if (!live) return
+          setHealth(h)
+          setOffline(false)
+        })
+        .catch(() => {
+          if (!live) return
+          setOffline(true)
+          timer = window.setTimeout(knock, 4000)
+        })
+    void knock()
+    return () => {
+      live = false
+      clearTimeout(timer)
+    }
   }, [])
 
   const flash = useCallback((msg: string) => {
-    setToast(msg)
-    window.setTimeout(() => setToast((t) => (t === msg ? '' : t)), 4500)
+    setToast({ text: msg, open: true })
+    clearTimeout(toastTimer.current)
+    // Longer lines, like a spoken briefing, stay up long enough to read.
+    toastTimer.current = window.setTimeout(() => setToast((t) => ({ ...t, open: false })), Math.max(4000, msg.length * 60))
   }, [])
 
   const agents = useAgents({
@@ -175,13 +199,22 @@ export default function App() {
   const openTask = dialog && 'id' in dialog ? tasks.find((t) => t.id === dialog.id) : undefined
   const kind = openTask ? dialog?.kind : undefined
   const empty = tasks.length === 0
+
+  /** From anywhere on the page back to the box, with something to say already in it. */
+  function tryIt(text: string) {
+    setAbout(false)
+    if (text) setDraft(text)
+    window.scrollTo({ top: 0 })
+    document.getElementById('dump')?.focus({ preventScroll: true })
+  }
   const nudgeable = !remember.active && remember.push === 'off' && tasks.some((t) => !t.done && t.remindAt)
 
   return (
-    <div className="min-h-dvh bg-background">
-      <header className="mx-auto flex max-w-2xl items-center gap-1 px-4 py-3">
-        <span className="flex items-center gap-2 text-lg font-semibold tracking-tight">
-          <Mascot size={28} still /> Pendy
+    <MotionConfig reducedMotion="user" transition={{ duration: 0.32, ease: [0.23, 1, 0.32, 1] }}>
+    <div className="flex min-h-dvh flex-col bg-background">
+      <header className={cn('mx-auto flex w-full flex-wrap items-center gap-1 px-4 py-3', empty ? 'max-w-[68rem] sm:px-5' : 'max-w-2xl')}>
+        <span className="flex items-center gap-2 font-heading text-xl font-bold tracking-tight">
+          <Mascot size={30} still /> Pendy
         </span>
         <span className="flex-1" />
         <Select value={lang} onValueChange={setLang}>
@@ -204,13 +237,13 @@ export default function App() {
         </Button>
       </header>
 
-      <main className="mx-auto max-w-2xl space-y-8 px-4 pb-24">
+      <main className="mx-auto w-full max-w-2xl flex-1 space-y-8 px-4 pb-16">
         {(offline || health?.key_set === false) && (
           <p className="rounded-xl bg-warn-soft px-4 py-2 text-sm text-destructive" role="alert">
-            {offline ? 'Pendy is waking up. Reload in a few seconds.' : "This server has no Sarvam API key yet, so Pendy can't think."}
+            {offline ? 'Pendy is waking up. This can take a minute.' : "This server has no Sarvam API key yet, so Pendy can't think."}
           </p>
         )}
-        <Capture lang={lang} small={!empty} onTasks={captured} onJob={(post) => setDialog({ kind: 'job', post })} />
+        <Capture lang={lang} small={!empty} text={draft} setText={setDraft} onTasks={captured} onJob={(post) => setDialog({ kind: 'job', post })} />
 
         {summary && !empty && (
           <div className="flex items-start gap-3" role="status">
@@ -222,7 +255,7 @@ export default function App() {
         {nudgeable && (
           <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-dashed px-4 py-3">
             <BellIcon className="size-5 shrink-0 text-brand" />
-            <p className="min-w-0 flex-1 text-sm">
+            <p className="min-w-0 flex-1 basis-44 text-sm">
               <b>You'll forget this tab.</b> Let Pendy nudge you on this device, even when it's closed.
             </p>
             <Button size="sm" variant="outline" className="rounded-full" onClick={() => setDialog({ kind: 'remind' })}>
@@ -231,10 +264,11 @@ export default function App() {
           </div>
         )}
 
+        <LayoutGroup>
         {LANES.map(({ id, title, help }) =>
           lanes[id].length === 0 ? null : (
             <section key={id} aria-label={title}>
-              <div className="mb-2 flex min-h-8 items-center gap-2 px-1">
+              <div className="mb-2 flex min-h-8 flex-wrap items-center gap-x-2 gap-y-1 px-1">
                 <h2 className="mb-0 text-base font-semibold">{title}</h2>
                 <span className="text-sm text-muted-foreground">{help}</span>
                 {id === 'pendy' && lanes.pendy.length > 1 && (
@@ -244,13 +278,14 @@ export default function App() {
                 )}
               </div>
               <ul className="space-y-2">
-                {lanes[id].map(({ task, status }) => (
-                  <TaskRow key={task.id} task={task} lane={id} status={status} working={agents.working[task.id] ?? ''} lang={task.lang ?? lang} on={on} />
+                {lanes[id].map(({ task, status }, i) => (
+                  <TaskRow key={task.id} at={i} task={task} lane={id} status={status} working={agents.working[task.id] ?? ''} lang={task.lang ?? lang} on={on} />
                 ))}
               </ul>
             </section>
           ),
         )}
+        </LayoutGroup>
 
         {lanes.done.length > 0 && (
           <Collapsible>
@@ -268,6 +303,22 @@ export default function App() {
           </Collapsible>
         )}
       </main>
+
+      {(empty || about) && <Site onTry={tryIt} />}
+
+      <footer className={cn('mx-auto mt-10 flex w-full flex-wrap items-center gap-x-5 gap-y-2 px-4 py-8 text-sm text-muted-foreground', empty || about ? 'max-w-[68rem] sm:px-5' : 'max-w-2xl')}>
+        <span>Your list lives in this browser. No account.</span>
+        <span className="flex-1" />
+        {!empty && (
+          <button type="button" className="hover:text-foreground" onClick={() => setAbout((a) => !a)}>
+            {about ? 'Hide the tour' : 'How Pendy works'}
+          </button>
+        )}
+        <a className="text-inherit hover:text-foreground" href="https://github.com/Abiram08/Pendy" target="_blank" rel="noreferrer">
+          Code on GitHub
+        </a>
+        <span>Made for the Sarvam Year-End Hackathon</span>
+      </footer>
 
       {dialog?.kind === 'remind' && <RemindDialog remember={remember} canEmail={!!health?.email} onClose={close} />}
       {dialog?.kind === 'job' && (
@@ -360,14 +411,10 @@ export default function App() {
         />
       )}
 
-      {toast && (
-        <div
-          className="fixed bottom-6 left-1/2 z-[60] w-max max-w-[90vw] -translate-x-1/2 rounded-2xl bg-primary px-5 py-2.5 text-center text-sm text-primary-foreground shadow-lg"
-          role="status"
-        >
-          {toast}
-        </div>
-      )}
+      <div className="toast" data-open={toast.open} role="status">
+        {toast.text}
+      </div>
     </div>
+    </MotionConfig>
   )
 }

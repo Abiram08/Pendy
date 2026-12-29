@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
-import { messageLink } from '../lib/agent'
+import { gmailLink, messageLink } from '../lib/agent'
 import { applyLink, blanks, company, fill, outgoing } from '../lib/apply'
 import { postJSON, todayISO } from '../lib/api'
 import { friendlyDateTime } from '../lib/dates'
@@ -102,6 +102,7 @@ export function SendSprint({
     window.setTimeout(() => setCopied(''), 1800)
   }
 
+  const laptop = matchMedia('(pointer: fine)').matches
   const mood: Mood = stuck ? 'worried' : step === 'send' ? 'happy' : 'idle'
   const mm = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`
 
@@ -194,16 +195,16 @@ export function SendSprint({
                 </>
               )}
               <div className="flex flex-wrap gap-2">
-                <ReadAloud text={`${filled.subject}. ${filled.body}`.slice(0, 2400)} lang={voiceFor(filled.body)} label="Hear it" />
+                <ReadAloud text={`${filled.subject}. ${filled.body}`.slice(0, 2400)} lang={voiceFor(filled.body, lang)} label="Hear it" />
                 {editing ? (
-                  <MicButton lang={voiceFor(body)} mode="dictate" label="Say what to add" onText={(t) => setBody((b) => `${b.trimEnd()}\n${t}`)} />
+                  <MicButton lang={voiceFor(body, lang)} mode="dictate" label="Say what to add" onText={(t) => setBody((b) => `${b.trimEnd()}\n${t}`)} />
                 ) : (
                   <Button variant="ghost" onClick={() => setEditing(true)}>
                     <PencilIcon /> Change a line
                   </Button>
                 )}
               </div>
-              {!editing && voiceFor(filled.body) !== lang && <InMyLanguage text={filled.body} lang={lang} />}
+              {!editing && voiceFor(filled.body, lang) !== lang && <InMyLanguage text={filled.body} lang={lang} />}
             </div>
           )}
 
@@ -216,10 +217,17 @@ export function SendSprint({
                 </p>
               )}
               <div className="flex flex-wrap gap-2">
-                {msg && (
+                {msg?.channel === 'email' && laptop && (
                   <Button size="lg" asChild>
-                    <a href={messageLink({ ...msg, subject: filled.subject, body: filled.body })} target="_blank" rel="noreferrer">
-                      <MailIcon /> Open {msg.channel === 'email' ? 'your email' : msg.channel === 'whatsapp' ? 'WhatsApp' : 'Messages'}, ready to send
+                    <a href={gmailLink({ ...msg, subject: filled.subject, body: filled.body })} target="_blank" rel="noreferrer">
+                      <MailIcon /> Open in Gmail, ready to send
+                    </a>
+                  </Button>
+                )}
+                {msg && (
+                  <Button size="lg" variant={msg.channel === 'email' && laptop ? 'outline' : 'default'} asChild>
+                    <a href={messageLink({ ...msg, subject: filled.subject, body: filled.body })} target={msg.channel === 'whatsapp' ? '_blank' : undefined} rel="noreferrer">
+                      {msg.channel === 'email' && laptop ? 'Another mail app' : `Open ${msg.channel === 'email' ? 'your email' : msg.channel === 'whatsapp' ? 'WhatsApp' : 'Messages'}, ready to send`}
                     </a>
                   </Button>
                 )}
@@ -233,9 +241,9 @@ export function SendSprint({
                 <Button variant="outline" size="lg" onClick={() => copy('message', `${filled.subject}\n\n${filled.body}`)}>
                   {copied === 'message' ? <CheckIcon /> : <CopyIcon />} {copied === 'message' ? 'Copied' : 'Copy the text'}
                 </Button>
-                {msg && letter && (
+                {msg && letter && letter.trim() !== body.trim() && (
                   <Button variant="ghost" size="lg" onClick={() => copy('letter', filled.letter)}>
-                    {copied === 'letter' ? <CheckIcon /> : <CopyIcon />} Copy the cover letter
+                    {copied === 'letter' ? <CheckIcon /> : <CopyIcon />} Copy the {task.kind === 'application' ? 'cover letter' : 'full letter'}
                   </Button>
                 )}
               </div>
@@ -251,7 +259,7 @@ export function SendSprint({
       )}
 
       {!stuck && (
-        <div className="mt-4 flex items-center gap-2">
+        <div className="mt-4 flex flex-wrap items-center gap-2">
           <Button variant="ghost" onClick={() => setStuck('menu')}>
             I'm stuck
           </Button>

@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { playBase64, postJSON, todayISO } from './api'
-import { daysUntil } from './dates'
+import { daysUntil, friendlyDate } from './dates'
 import { DEFAULT_ROUTINES, type Profile } from './profile'
 import type { Task } from './store'
 import { readyToSend, whatReady } from './apply'
@@ -79,9 +79,9 @@ export function useRoutines(deps: Deps) {
           const d = daysUntil(t.due)
           return d !== null && d >= 0 && d <= 3
         })
-        .map((t) => `${t.title} (due ${t.due})`)
+        .map((t) => `${t.title} (due ${friendlyDate(t.due)})`)
 
-      if (r.morning && nowHHMM() >= r.morning && done.morning !== today) {
+      if (r.morning && nowHHMM() >= r.morning && nowHHMM() < '12:00' && done.morning !== today) {
         markRan('morning')
         const dueToday = open.filter((t) => t.due && t.due <= today).map((t) => t.title)
         try {

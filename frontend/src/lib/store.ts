@@ -106,7 +106,17 @@ export function useTasks() {
   const [tasks, setTasks] = useState<Task[]>(load)
 
   useEffect(() => {
-    localStorage.setItem(KEY, JSON.stringify(tasks))
+    try {
+      localStorage.setItem(KEY, JSON.stringify(tasks))
+    } catch {
+      // Out of room: the agent's working notes on finished tasks are the big part, and nothing needs them again.
+      const light = tasks.map((t) => (t.done && t.agent ? { ...t, agent: { ...t.agent, messages: [] }, source: undefined } : t))
+      try {
+        localStorage.setItem(KEY, JSON.stringify(light))
+      } catch {
+        /* still full: this visit keeps working from memory */
+      }
+    }
   }, [tasks])
 
   const add = useCallback((t: Task) => setTasks((all) => [t, ...all]), [])

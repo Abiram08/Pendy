@@ -16,7 +16,7 @@ export interface Profile {
   routines?: Routines
 }
 
-export const DEFAULT_ROUTINES: Routines = { morning: '08:00', evening: '21:00', deadlineWatch: true }
+export const DEFAULT_ROUTINES: Routines = { morning: '', evening: '', deadlineWatch: true }
 
 const KEY = 'pendy.profile.v1'
 

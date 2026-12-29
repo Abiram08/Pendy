@@ -7,6 +7,9 @@ import { audioName, postForm, speak } from '../lib/api'
 import { useRecorder } from '../lib/useRecorder'
 
 export function errorText(e: unknown): string {
+  // Browsers word these two for developers.
+  if (e instanceof DOMException) return 'Pendy needs the microphone for this. Allow it in your browser, or type instead.'
+  if (e instanceof TypeError) return "Pendy can't be reached. Check your internet and try again."
   return e instanceof Error ? e.message : 'Something went wrong.'
 }
 
@@ -134,8 +137,17 @@ export function Modal({
   wide?: boolean
   label: string
 }) {
+  // Stays mounted just long enough to leave the way it came in.
+  const [open, setOpen] = useState(true)
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (next || !open) return
+        setOpen(false)
+        window.setTimeout(onClose, 180)
+      }}
+    >
       <DialogContent
         aria-describedby={undefined}
         className={cn('max-h-[92dvh] overflow-x-hidden overflow-y-auto p-4 pt-8 sm:p-7 [&>*]:min-w-0', wide ? 'sm:max-w-3xl' : 'sm:max-w-xl')}

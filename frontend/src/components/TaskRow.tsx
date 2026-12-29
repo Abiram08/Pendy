@@ -1,4 +1,5 @@
 import { ArrowRightIcon, BellIcon, CalendarIcon, CheckIcon, ExternalLinkIcon, HandIcon, RotateCcwIcon, SendIcon, SparklesIcon } from 'lucide-react'
+import { motion } from 'motion/react'
 import { Shimmer } from '@/components/ai-elements/shimmer'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -41,6 +42,7 @@ function gist(text: string): string {
 
 /** One task. The box on its left is always the next thing to do: tick it for Pendy, or tick it off. */
 export function TaskRow({
+  at = 0,
   task: t,
   lane,
   status,
@@ -48,6 +50,8 @@ export function TaskRow({
   lang,
   on,
 }: {
+  /** Place in its list, so a fresh batch arrives one after the other. */
+  at?: number
   task: Task
   lane: Lane
   status: Status
@@ -64,11 +68,17 @@ export function TaskRow({
   const practice = PRACTICE[t.kind ?? '']
 
   return (
-    <li
+    <motion.li
+      // The same id in every group: ticking a task carries it across, so nobody loses sight of it.
+      layout="position"
+      layoutId={t.id}
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: t.done ? 0.6 : 1, y: 0 }}
+      transition={{ delay: Math.min(at, 6) * 0.045, layout: { duration: 0.32, delay: 0 } }}
       className={cn(
-        'rounded-2xl border bg-card p-4 transition-shadow',
+        'rounded-2xl border bg-card p-4',
         status === 'asking' && 'border-brand/50 ring-4 ring-brand/10',
-        t.done && 'bg-transparent opacity-60',
+        t.done && 'bg-transparent',
       )}
     >
       <div className="flex items-start gap-3">
@@ -179,7 +189,7 @@ export function TaskRow({
           )}
         </div>
       </div>
-    </li>
+    </motion.li>
   )
 }
 
@@ -197,7 +207,7 @@ function Tick({ task: t, lane, on }: { task: Task; lane: Lane; on: RowActions })
         type="button"
         onClick={() => on.start(t)}
         aria-label={`Let Pendy do it: ${t.title}`}
-        className="mt-0.5 grid size-6 shrink-0 place-content-center rounded-md border-2 border-brand text-transparent transition-colors hover:bg-brand hover:text-white focus-visible:bg-brand focus-visible:text-white focus-visible:ring-4 focus-visible:ring-brand/25 focus-visible:outline-none"
+        className="mt-0.5 grid size-6 shrink-0 place-content-center rounded-md border-2 border-brand text-transparent transition-[transform,background-color,color] duration-150 ease-out active:scale-90 hover:bg-brand hover:text-white focus-visible:bg-brand focus-visible:text-white focus-visible:ring-4 focus-visible:ring-brand/25 focus-visible:outline-none"
       >
         <CheckIcon className="size-4" strokeWidth={3} />
       </button>
@@ -208,7 +218,7 @@ function Tick({ task: t, lane, on }: { task: Task; lane: Lane; on: RowActions })
       onClick={() => on.toggle(t)}
       aria-label={t.done ? `Not done after all: ${t.title}` : `I did it: ${t.title}`}
       className={cn(
-        'mt-0.5 grid size-6 shrink-0 place-content-center rounded-full border-2 text-transparent transition-colors hover:border-success hover:text-success focus-visible:ring-4 focus-visible:ring-ring/25 focus-visible:outline-none',
+        'mt-0.5 grid size-6 shrink-0 place-content-center rounded-full border-2 text-transparent transition-[transform,background-color,border-color,color] duration-150 ease-out active:scale-90 hover:border-success hover:text-success focus-visible:ring-4 focus-visible:ring-ring/25 focus-visible:outline-none',
         t.done && 'border-success bg-success text-white hover:text-white',
       )}
     >

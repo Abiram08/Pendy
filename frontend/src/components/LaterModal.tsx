@@ -2,19 +2,20 @@ import { useEffect, useRef, useState } from 'react'
 import { audioName, playBase64, postForm, postJSON, todayISO } from '../lib/api'
 import type { Task } from '../lib/store'
 import { useRecorder } from '../lib/useRecorder'
+import { Mascot, type Mood } from './Mascot'
 import { ErrorNote, MicButton, Modal, ReadAloud, Spinner, errorText } from './ui'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { MicIcon } from 'lucide-react'
+import { ArrowLeftIcon, CalendarClockIcon, CalendarPlusIcon, CheckIcon, CloudIcon, MicIcon, MountainIcon, PlayIcon, SparklesIcon, SquareIcon, type LucideIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 export type Reason = 'too_big' | 'dont_know' | 'dont_feel' | 'not_today'
 
-const REASONS: { id: Reason; icon: string; label: string; help: string }[] = [
-  { id: 'too_big', icon: '⛰', label: "It's too big", help: 'Get one tiny first step' },
-  { id: 'dont_know', icon: '✨', label: "I don't know how", help: 'Pendy does it for you' },
-  { id: 'dont_feel', icon: '☁', label: "I don't feel like it", help: 'Just 10 minutes, with a voice check-in' },
-  { id: 'not_today', icon: '◷', label: 'Not today', help: 'Pick exactly when, as an if-then plan' },
+const REASONS: { id: Reason; icon: LucideIcon; label: string; help: string }[] = [
+  { id: 'too_big', icon: MountainIcon, label: "It's too big", help: 'Get one tiny first step' },
+  { id: 'dont_know', icon: SparklesIcon, label: "I don't know how", help: 'Pendy does it for you' },
+  { id: 'dont_feel', icon: CloudIcon, label: "I don't feel like it", help: 'Just 10 minutes, with a voice check-in' },
+  { id: 'not_today', icon: CalendarClockIcon, label: 'Not today', help: 'Pick exactly when, as an if-then plan' },
 ]
 
 interface Props {
@@ -34,14 +35,7 @@ function context(task: Task): string {
 
 export function LaterModal({ task, lang, start, onClose, onUpdate, onDone, onProgress, onAgent }: Props) {
   const [stage, setStage] = useState<'pause' | 'why' | Reason>(start ?? 'pause')
-  const [ready, setReady] = useState(false)
   const counted = useRef(false)
-
-  useEffect(() => {
-    if (stage !== 'pause') return
-    const t = window.setTimeout(() => setReady(true), 3000)
-    return () => clearTimeout(t)
-  }, [stage])
 
   function choose(reason: Reason) {
     if (!counted.current) {
@@ -58,18 +52,20 @@ export function LaterModal({ task, lang, start, onClose, onUpdate, onDone, onPro
 
       {stage === 'pause' && (
         <div className="pause">
-          <div className={`breath ${ready ? 'still' : ''}`} aria-hidden />
+          <div className="breath" aria-hidden>
+            <Mascot size={96} mood="sleepy" still />
+          </div>
           <h2>Pause for a breath.</h2>
           <p className="muted">
             {task.laterCount > 0
               ? `You've pushed this ${task.laterCount} time${task.laterCount > 1 ? 's' : ''}. That's okay. Let's see what's in the way.`
               : "Before you push it off, let's see what's in the way."}
           </p>
-          <div className={`row center fade ${ready ? 'in' : ''}`}>
-            <Button variant="outline" type="button" disabled={!ready} onClick={() => setStage('too_big')}>
+          <div className="row wrap center">
+            <Button variant="outline" type="button" onClick={() => setStage('too_big')}>
               Actually, give me a tiny step
             </Button>
-            <Button type="button" disabled={!ready} onClick={() => setStage('why')}>
+            <Button type="button" onClick={() => setStage('why')}>
               Why am I putting it off?
             </Button>
           </div>
@@ -82,7 +78,7 @@ export function LaterModal({ task, lang, start, onClose, onUpdate, onDone, onPro
       {stage === 'not_today' && <NotToday task={task} lang={lang} onUpdate={onUpdate} onClose={onClose} onProgress={onProgress} />}
       {stage !== 'pause' && stage !== 'why' && (
         <Button variant="link" className="mt-4 h-auto p-0 text-muted-foreground" type="button" onClick={() => setStage('why')}>
-          ← a different reason
+          <ArrowLeftIcon /> a different reason
         </Button>
       )}
     </Modal>
@@ -114,7 +110,7 @@ function WhyStage({ lang, onPick }: { lang: string; onPick: (r: Reason) => void 
       <div className="reasons">
         {REASONS.map((r) => (
           <button type="button" key={r.id} className="reason" onClick={() => onPick(r.id)}>
-            <span className="reason-icon">{r.icon}</span>
+            <r.icon className="reason-icon size-5" />
             <span>
               <b>{r.label}</b>
               <small>{r.help}</small>
@@ -142,7 +138,7 @@ function WhyStage({ lang, onPick }: { lang: string; onPick: (r: Reason) => void 
 
 // ---------- It's too big ----------
 
-const DREAD = ['😌', '🙂', '😐', '😟', '😫']
+const DREAD: Mood[] = ['happy', 'idle', 'idle', 'worried', 'worried']
 
 function TooBig({ task, lang, onUpdate, onDone, onProgress }: Omit<Props, 'onClose' | 'start' | 'onAgent'>) {
   const [dread, setDread] = useState(3)
@@ -181,7 +177,7 @@ function TooBig({ task, lang, onUpdate, onDone, onProgress }: Omit<Props, 'onClo
       <label className="dread">
         <span>How much are you dreading it?</span>
         <input type="range" min={1} max={5} value={dread} onChange={(e) => setDread(Number(e.target.value))} />
-        <span className="dread-face">{DREAD[dread - 1]}</span>
+        <Mascot size={24 + dread * 5} mood={DREAD[dread - 1]} />
       </label>
       <p className="muted small">More dread means a smaller first step.</p>
       <Button type="button" onClick={get} disabled={busy}>
@@ -202,14 +198,14 @@ function TooBig({ task, lang, onUpdate, onDone, onProgress }: Omit<Props, 'onClo
                   onProgress('start')
                 }}
               >
-                ▶ Start 2 minutes
+                <PlayIcon /> Start 2 minutes
               </Button>
             ) : timer > 0 ? (
               <span className="timer small-timer">
                 {Math.floor(timer / 60)}:{String(timer % 60).padStart(2, '0')}
               </span>
             ) : (
-              <span className="win">Two minutes done. You started. 🎉</span>
+              <span className="win">Two minutes done. You started.</span>
             )}
           </div>
           {steps.next_steps.length > 0 && (
@@ -223,7 +219,7 @@ function TooBig({ task, lang, onUpdate, onDone, onProgress }: Omit<Props, 'onClo
             </>
           )}
           <Button variant="outline" type="button" onClick={onDone}>
-            ✓ Mark the whole task done
+            <CheckIcon /> Mark the whole task done
           </Button>
         </div>
       )}
@@ -314,7 +310,7 @@ function Session({
               setRunning(!running)
             }}
           >
-            {running ? 'Pause' : left === 600 ? '▶ Start 10 minutes' : '▶ Resume'}
+            {running ? 'Pause' : <><PlayIcon /> {left === 600 ? 'Start 10 minutes' : 'Resume'}</>}
           </Button>
         )}
         {running && (
@@ -341,7 +337,7 @@ function Session({
             onClick={talk}
             disabled={busy}
           >
-            {busy ? <Spinner label="Listening back" /> : rec.recording ? `■ Stop (${rec.seconds}s)` : <><MicIcon /> Voice check-in</>}
+            {busy ? <Spinner label="Listening back" /> : rec.recording ? <><SquareIcon /> Stop ({rec.seconds}s)</> : <><MicIcon /> Voice check-in</>}
           </Button>
         </div>
       )}
@@ -352,7 +348,7 @@ function Session({
           <div className="row center">
             {checkin.progress >= 0.5 && (
               <Button type="button" onClick={onDone}>
-                ✓ Mark done
+                <CheckIcon /> Mark done
               </Button>
             )}
             <Button variant="outline"
@@ -434,6 +430,7 @@ function NotToday({
   const plan = task.plan
 
   async function make() {
+    if (new Date(when) <= new Date()) return setErr('That time has already gone. Pick one that is still coming.')
     setBusy(true)
     setErr('')
     try {
@@ -447,10 +444,9 @@ function NotToday({
       onUpdate({
         plan: { ...r, when },
         remindAt: when,
-        due: task.due && task.due < when.slice(0, 10) ? task.due : when.slice(0, 10),
+        reminded: undefined,
       })
       onProgress('plan')
-      if ('Notification' in window && Notification.permission === 'default') void Notification.requestPermission()
     } catch (e) {
       setErr(errorText(e))
     } finally {
@@ -482,13 +478,13 @@ function NotToday({
           <div className="row wrap">
             <ReadAloud text={plan.plan} lang={lang} />
             <Button variant="outline" type="button" onClick={() => icsFile(task, plan.when, plan.plan)}>
-              📅 Add to calendar
+              <CalendarPlusIcon /> Add to calendar
             </Button>
             <Button type="button" onClick={onClose}>
               Deal. See you then
             </Button>
           </div>
-          <p className="muted small">Pendy will say it out loud at that time if this tab is open. The calendar file works even when it isn't.</p>
+          <p className="muted small">Pendy will bring it up then. Turn on reminders (the bell at the top) to get it with this tab closed.</p>
         </div>
       )}
     </div>

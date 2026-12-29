@@ -3,13 +3,26 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/geist";
+/* One family drawn for every script Pendy speaks. A browser downloads only the scripts on screen. */
+@import "@fontsource-variable/anek-latin";
+@import "@fontsource-variable/anek-tamil";
+@import "@fontsource-variable/anek-devanagari";
+@import "@fontsource-variable/anek-telugu";
+@import "@fontsource-variable/anek-kannada";
+@import "@fontsource-variable/anek-malayalam";
+@import "@fontsource-variable/anek-bangla";
+@import "@fontsource-variable/anek-gujarati";
+@import "@fontsource-variable/anek-gurmukhi";
+@import "@fontsource-variable/anek-odia";
 @import "./pendy.css" layer(legacy);
 
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-    --font-heading: var(--font-sans);
-    --font-sans: 'Geist Variable', ui-sans-serif, system-ui, 'Noto Sans', 'Noto Sans Tamil', 'Noto Sans Devanagari', sans-serif;
+    --font-heading: 'Anek Latin Variable', 'Anek Tamil Variable', 'Anek Devanagari Variable', 'Anek Telugu Variable', 'Anek Kannada Variable', 'Anek Malayalam Variable', 'Anek Bangla Variable', 'Anek Gujarati Variable', 'Anek Gurmukhi Variable', 'Anek Odia Variable', var(--font-sans);
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+    --font-sans: 'Geist Variable', 'Anek Tamil Variable', 'Anek Devanagari Variable', 'Anek Telugu Variable', 'Anek Kannada Variable', 'Anek Malayalam Variable', 'Anek Bangla Variable', 'Anek Gujarati Variable', 'Anek Gurmukhi Variable', 'Anek Odia Variable', ui-sans-serif, system-ui, sans-serif;
     --color-brand: var(--brand);
     --color-success: var(--success);
     --color-success-soft: var(--success-soft);
@@ -66,7 +79,7 @@
     --secondary: #f3eee5;
     --secondary-foreground: #1f1d1a;
     --muted: #f3eee5;
-    --muted-foreground: #7d766b;
+    --muted-foreground: #6d665b;
     --accent: #efeaff;
     --accent-foreground: #4a2fc9;
     --destructive: #b4541a;
@@ -136,5 +149,50 @@
     }
   html {
     @apply font-sans;
+    scroll-behavior: smooth;
     }
+  h1, h2, h3 {
+    @apply font-heading;
+    text-wrap: balance;
+    }
+}
+
+@layer components {
+  .press { transition: transform 160ms var(--ease-out), background-color 160ms ease, border-color 160ms ease; }
+  .press:active { transform: scale(0.97); }
+
+  .site-wide { width: 100%; max-width: 68rem; margin-inline: auto; padding-inline: 1.25rem; }
+  .site-title { font-size: clamp(2.1rem, 5.4vw, 3.75rem); font-weight: 700; line-height: 1.02; letter-spacing: -0.025em; margin: 0; }
+  .say-it { display: flex; flex-direction: column; text-align: left; padding: 0.7rem 1.1rem; border: 1px solid var(--border); border-radius: 1.1rem; background: var(--card); }
+  @media (hover: hover) and (pointer: fine) { .say-it:hover { border-color: var(--brand); background: var(--accent); } }
+
+  /* The story: four scenes that explain Pendy. Parts arrive in the order you should read them. */
+  .story-stage { display: grid; min-height: 33rem; border-radius: 2rem; background: var(--accent); overflow: hidden; }
+  .scene { display: grid; place-items: center; padding: 1.5rem; }
+  .part { animation: part 420ms var(--ease-out) both; }
+  .word { animation: word 260ms ease both; }
+  .drop-in { animation: drop-in 520ms var(--ease-out) both; }
+  .pressed { animation: pressed 320ms 2700ms var(--ease-out) both; }
+  .story-bar { animation: story-bar linear both; }
+  .ring-out { position: absolute; inset: 0; border-radius: 999px; background: var(--brand); animation: ring-out 1.8s var(--ease-out) infinite; }
+  @media (min-width: 40rem) { .scene { padding: 2.5rem; } }
+
+  .toast { position: fixed; bottom: 1.5rem; left: 50%; z-index: 60; width: max-content; max-width: 90vw; padding: 0.65rem 1.25rem; border-radius: 1rem; text-align: center; font-size: 0.875rem; background: var(--primary); color: var(--primary-foreground); box-shadow: 0 8px 30px rgb(0 0 0 / 0.18); transform: translate(-50%, 0); transition: opacity 250ms var(--ease-out), transform 250ms var(--ease-out), visibility 250ms; }
+  .toast[data-open='false'] { opacity: 0; visibility: hidden; transform: translate(-50%, 120%); transition-duration: 200ms; }
+}
+
+@keyframes part { from { opacity: 0; transform: translateY(12px) scale(0.98); } }
+@keyframes word { from { opacity: 0.12; } }
+@keyframes drop-in { from { opacity: 0; transform: translateY(-40px) scale(0.96); } }
+@keyframes pressed { 40% { transform: scale(0.95); } }
+@keyframes story-bar { from { transform: scaleX(0); } }
+@keyframes ring-out { from { opacity: 0.45; } to { opacity: 0; transform: scale(1.9); } }
+@keyframes fade-only { from { opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .part, .drop-in { animation-name: fade-only; }
+  .pressed, .ring-out { animation: none; }
+  .ring-out { opacity: 0; }
+  .toast, .toast[data-open='false'] { transform: translate(-50%, 0); }
 }

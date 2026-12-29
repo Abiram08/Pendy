@@ -24,7 +24,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { CollapsibleTrigger } from '@/components/ui/collapsible'
 import { Input } from '@/components/ui/input'
-import { messageLink, planProgress, type AgentEvent, type AgentQuestion } from '../lib/agent'
+import { messageLink, planProgress, type AgentEvent, type AgentQuestion, type DraftCheck } from '../lib/agent'
 import { friendlyDate, friendlyDateTime } from '../lib/dates'
 import { langName } from '../lib/langs'
 import type { Task } from '../lib/store'
@@ -147,14 +147,42 @@ function Step({
     <Tool defaultOpen={open} className="mb-0 bg-background">
       <CollapsibleTrigger className="flex w-full items-center gap-2 p-3 text-left" disabled={!children}>
         <Icon className="size-4 shrink-0 text-brand" />
-        <span className="min-w-0 flex-1 text-sm font-medium">{title}</span>
-        {badge}
+        <span className="flex min-w-0 flex-1 flex-col items-start gap-x-2 gap-y-1 text-sm font-medium sm:flex-row sm:items-center">
+          <span className="min-w-0 grow">{title}</span>
+          {badge}
+        </span>
         {children && (
           <ChevronDownIcon className="size-4 shrink-0 text-muted-foreground transition-transform group-data-[state=open]:rotate-180" />
         )}
       </CollapsibleTrigger>
       {children && <ToolContent className="space-y-3 border-t p-3 text-sm">{children}</ToolContent>}
     </Tool>
+  )
+}
+
+function Checked({ check }: { check?: DraftCheck }) {
+  if (!check) return null
+  return check.ok ? (
+    <Badge className="rounded-full bg-success-soft text-success" variant="secondary">
+      <ShieldCheckIcon /> Second check passed
+    </Badge>
+  ) : (
+    <Badge className="rounded-full bg-warn-soft text-destructive" variant="secondary" title={check.summary}>
+      <ShieldAlertIcon /> {check.issues.length} to look at
+    </Badge>
+  )
+}
+
+function Issues({ check }: { check?: DraftCheck }) {
+  if (!check || check.ok) return null
+  return (
+    <ul className="list-disc space-y-1 pl-5 text-xs">
+      {check.issues.map((i, n) => (
+        <li key={n}>
+          {i.what}: “{i.in_draft}” → “{i.expected}”
+        </li>
+      ))}
+    </ul>
   )
 }
 
@@ -197,29 +225,10 @@ function Event({ e, lang }: { e: AgentEvent; lang: string }) {
               Wrote the {e.kind}: <b>{e.title}</b>
             </>
           }
-          badge={
-            e.check &&
-            (e.check.ok ? (
-              <Badge className="rounded-full bg-success-soft text-success" variant="secondary">
-                <ShieldCheckIcon /> Second check passed
-              </Badge>
-            ) : (
-              <Badge className="rounded-full bg-warn-soft text-destructive" variant="secondary" title={e.check.summary}>
-                <ShieldAlertIcon /> {e.check.issues.length} issue{e.check.issues.length === 1 ? '' : 's'} found
-              </Badge>
-            ))
-          }
+          badge={<Checked check={e.check} />}
         >
           <pre className="max-h-72 overflow-auto rounded-md bg-muted/60 p-3 font-sans text-[13px] whitespace-pre-wrap">{e.content}</pre>
-          {e.check && !e.check.ok && (
-            <ul className="list-disc space-y-1 pl-5 text-xs">
-              {e.check.issues.map((i, n) => (
-                <li key={n}>
-                  {i.what}: “{i.in_draft}” → “{i.expected}”
-                </li>
-              ))}
-            </ul>
-          )}
+          <Issues check={e.check} />
         </Step>
       )
     case 'message':
@@ -227,6 +236,7 @@ function Event({ e, lang }: { e: AgentEvent; lang: string }) {
         <Step
           icon={MailIcon}
           open
+          badge={<Checked check={e.check} />}
           title={
             <>
               Prepared {e.channel === 'whatsapp' ? 'a WhatsApp message' : e.channel === 'email' ? 'an email' : 'a text'}
@@ -241,6 +251,7 @@ function Event({ e, lang }: { e: AgentEvent; lang: string }) {
         >
           {e.subject && <p className="font-semibold">{e.subject}</p>}
           <p className="whitespace-pre-wrap">{e.body}</p>
+          <Issues check={e.check} />
           <div className="flex flex-wrap gap-2">
             <Button asChild>
               <a href={messageLink(e)} target="_blank" rel="noreferrer">

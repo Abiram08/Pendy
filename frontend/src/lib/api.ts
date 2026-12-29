@@ -50,7 +50,8 @@ let current: HTMLAudioElement | null = null
 export function playBase64(b64: string): HTMLAudioElement {
   current?.pause()
   current = new Audio(`data:audio/mpeg;base64,${b64}`)
-  void current.play()
+  // A browser may refuse sound before the first tap on the page. The words are on screen either way.
+  current.play().catch(() => {})
   return current
 }
 

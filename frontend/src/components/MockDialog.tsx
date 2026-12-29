@@ -4,7 +4,7 @@ import type { Profile } from '../lib/profile'
 import { useRecorder } from '../lib/useRecorder'
 import { ErrorNote, Modal, ReadAloud, Spinner, errorText } from './ui'
 import { Button } from '@/components/ui/button'
-import { MicIcon } from 'lucide-react'
+import { MicIcon, SquareIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 interface Question {
@@ -33,7 +33,8 @@ export function MockDialog({
 }: {
   profile: Profile
   lang: string
-  onAnswered: (question: string, level: number) => void
+  /** They answered at least once and have read the feedback. */
+  onAnswered: () => void
   onClose: () => void
 }) {
   const [q, setQ] = useState<Question | null>(null)
@@ -85,7 +86,6 @@ export function MockDialog({
       const { audio, ...res } = r
       setResult(res)
       playBase64(audio)
-      onAnswered(q.question, res.level)
     } catch (e) {
       setErr(errorText(e))
     } finally {
@@ -110,7 +110,7 @@ export function MockDialog({
             className={cn('rounded-full', rec.recording && 'animate-pulse')}
             onClick={answer}
           >
-            {rec.recording ? `■ Done (${rec.seconds}s)` : <><MicIcon /> Answer</>}
+            {rec.recording ? <><SquareIcon /> Done ({rec.seconds}s)</> : <><MicIcon /> Answer</>}
           </Button>
         </div>
       )}
@@ -139,7 +139,7 @@ export function MockDialog({
           </details>
           <div className="row">
             <span className="grow" />
-            <Button variant="outline" type="button" onClick={onClose}>
+            <Button variant="outline" type="button" onClick={onAnswered}>
               Done for now
             </Button>
             <Button type="button" onClick={() => setRound((n) => n + 1)}>
