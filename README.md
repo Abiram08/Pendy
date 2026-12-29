@@ -5,7 +5,7 @@
 Built for the Sarvam Year-End Hackathon, track **Stop Procrastinating**: *"Build an agent that gets everyday tasks done for you."*
 
 - Live link: _coming soon_
-- Demo video: [docs/pendy-demo.mp4](https://github.com/Abiram08/Pendy/blob/main/docs/pendy-demo.mp4) (1 min 48 s, the real app, waiting time sped up and marked)
+- Demo video: _coming soon_
 
 ![Pendy's front page: one box that asks what you are avoiding](docs/pendy-home.png)
 
