@@ -6,6 +6,7 @@ import uuid
 from base64 import urlsafe_b64encode
 
 import http_ece
+import httpx
 import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec
@@ -40,6 +41,11 @@ def script(monkeypatch):
         return f"nudge: {title}"
 
     monkeypatch.setattr(sarvam, "text_to_speech", silent)
+
+    async def fine(*_):
+        return {"ok": True, "issues": [], "summary": "ok"}
+
+    monkeypatch.setattr(brain, "check_draft", fine)
     monkeypatch.setattr(brain, "reminder_line", line)
     return use, seen
 
@@ -103,6 +109,38 @@ def test_message_cannot_point_at_a_letter_that_is_not_attached(client, script):
     )
     events = lines(client.post("/api/agent", json={"goal": "Leave letter"}))
     assert [e["body"] for e in events if e["type"] == "message"] == ["I request leave on 2 January."]
+
+
+def test_letter_in_an_email_loses_its_paper_header_and_gets_checked(client, script):
+    use, _ = script
+    paper = "To\nThe HOD\n\nDate: 29 December 2026\nSubject: Leave\n\nRespected Dr. Meena,\n\nPlease grant me leave.\n\nArjun"
+    use(
+        call("prepare_message", channel="email", to="", subject="Leave", body=paper),
+        call("finish", summary="ok", next_step=""),
+    )
+    m = next(e for e in lines(client.post("/api/agent", json={"goal": "Leave letter"})) if e["type"] == "message")
+    assert m["body"].startswith("Respected Dr. Meena,") and m["check"]["ok"]
+
+
+def test_a_draft_full_of_blanks_is_sent_back_once(client, script):
+    use, seen = script
+    holes = "Dear Sir, [Your Name] [Roll No] [Class] [Department]"
+    use(
+        call("prepare_message", channel="email", to="", subject="x", body=holes),
+        call("prepare_message", channel="email", to="", subject="x", body="Dear Sir, [Your Name]"),
+        call("finish", summary="ok", next_step=""),
+    )
+    events = lines(client.post("/api/agent", json={"goal": "x"}))
+    assert [e["body"] for e in events if e["type"] == "message"] == ["Dear Sir, [Your Name]"]
+    assert "4 blanks" in seen[1][-1]["content"]
+
+
+def test_drafts_carry_no_emoji_or_made_up_promise():
+    body = "Dear Sir,\n\nI need leave on 2 January. I will catch up on any missed coursework.\n\nThank you 🙏🏽"
+    assert agent._own_words(body, "leave letter") == "Dear Sir,\n\nI need leave on 2 January.\n\nThank you"
+    assert "catch up" in agent._own_words(body, "tell him I'll catch up")
+    # The invisible joiners inside Indian scripts must survive.
+    assert agent._own_words("क्\u200dष ക്\u200d", "") == "क्\u200dष ക്\u200d"
 
 
 def test_retry_after_a_broken_answer_repairs_the_history(client, script):
@@ -209,6 +247,80 @@ def test_visitor_limit_and_forged_ip(client, monkeypatch):
 def test_calculate_refuses_code():
     assert agent.calculate("1,200 x 3") == "3600"
     assert agent.calculate("__import__('os')").startswith("error")
+
+
+def test_big_sums_keep_every_rupee():
+    assert agent.calculate("1234567.89 * 1") == "1234567.89"
+    assert agent.calculate("18600/4") == "4650"
+    assert agent.calculate("100/3") == "33.33"
+
+
+def test_reminder_must_be_a_real_time_still_to_come(client, script):
+    use, seen = script
+    use(
+        call("set_reminder", when="2020-01-01T09:00", note="x"),
+        call("set_reminder", when="2099-02-31T09:00", note="x"),
+        call("set_reminder", when="2099-02-28T09:00", note="x"),
+        call("finish", summary="ok", next_step=""),
+    )
+    events = lines(client.post("/api/agent", json={"goal": "x"}))
+    assert [e["when"] for e in events if e["type"] == "reminder"] == ["2099-02-28T09:00"]
+    assert "passed" in seen[1][-1]["content"]
+
+
+def test_badly_shaped_tool_arguments_do_not_end_the_run(client, script):
+    use, _ = script
+    use(
+        call("add_subtasks", items=["buy stamps", {"title": "Sign it", "due": "2027-02-31"}]),
+        {"id": "c1", "function": {"name": "calculate", "arguments": "[1]"}},
+        call("make_plan", steps="none"),
+        call("finish", summary="ok", next_step=""),
+    )
+    events = lines(client.post("/api/agent", json={"goal": "x"}))
+    assert events[-1]["type"] == "state"
+    assert next(e for e in events if e["type"] == "subtasks")["items"] == [{"title": "Sign it", "due": ""}]
+
+
+@pytest.mark.parametrize(
+    ("said", "guess", "expected"),
+    [
+        ("ଶୁକ୍ରବାର ସୁଦ୍ଧା ହଷ୍ଟେଲ ଫି ଦେବାକୁ ହେବ।", "te-IN", "od-IN"),
+        ("शुक्रवारपर्यंत हॉस्टेलची फी भरायची आहे.", "mr-IN", "mr-IN"),
+        ("मुझे फीस भरनी है।", "en-IN", "hi-IN"),
+        ("Bank ku mail anuppanum", "ta-IN", "ta-IN"),
+        ("Email the principal about my leave, அப்புறம் call", "en-IN", "en-IN"),
+    ],
+)
+def test_letters_settle_the_language(said, guess, expected):
+    assert brain.language_of(said, guess) == expected
+
+
+def test_a_nudge_never_comes_back_for_a_task_ticked_off_meanwhile(monkeypatch, sent):
+    async def go():
+        device = str(uuid.uuid4())
+        await notify.add_subscription(device, SUB, "en-IN")
+        await reminders.remember(device, {"id": "t1", "title": "Pay", "at": time.time() - 1}, "en-IN")
+
+        async def slow_line(*_):
+            await reminders.act(device, "t1", "done")
+            return "nudge"
+
+        monkeypatch.setattr(brain, "reminder_line", slow_line)
+        await reminders.tick()
+        return await reminders.store.zdue(reminders.DUE, time.time() + 90000, 500), device
+
+    left, device = asyncio.run(go())
+    assert not [m for m in left if m.startswith(device)]
+
+
+def test_no_internet_is_said_plainly(client, monkeypatch):
+    class Down:
+        async def request(self, *_, **__):
+            raise httpx.ReadTimeout("x")
+
+    monkeypatch.setattr(sarvam, "client", lambda: Down())
+    r = client.post("/api/translate", json={"text": "hello there", "target": "ta-IN", "source": "en-IN"})
+    assert r.status_code == 503 and "too long" in r.json()["detail"]
 
 
 def test_browser_recordings_are_accepted(client, monkeypatch):

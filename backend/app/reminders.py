@@ -99,6 +99,9 @@ async def tick() -> int:
                 sent += 1
         except Exception:  # noqa: BLE001
             log.exception("reminder failed")
+        # Writing and sending took a few seconds. If they ticked it off or moved it meanwhile, leave it alone.
+        if await get_json(_key(device, task)) != saved:
+            continue
         saved["nudges"] += 1
         if saved["nudges"] < MAX_NUDGES:
             await set_json(_key(device, task), saved, KEEP)

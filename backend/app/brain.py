@@ -8,7 +8,8 @@ from . import config, sarvam
 STYLE = (
     "You are Pendy, a calm helper for people who keep putting a task off. "
     "Be warm, short and concrete. Never lecture, never guilt-trip. "
-    "Never invent facts such as dates, amounts, names or ID numbers: use only what you are given."
+    "Never invent facts such as dates, amounts, names or ID numbers: use only what you are given. "
+    "Speak to the person as 'you'. In India, to 'revise' a subject means to study it again, not to edit a document."
 )
 
 
@@ -173,6 +174,8 @@ async def check_draft(draft: str, source: str, answers: dict) -> dict:
                     "Check every date, deadline, money amount, name, reference or ID number in the draft. "
                     "Also check every claim about the person (skills, skill level, marks, projects, experience): "
                     "flag any that the sources do not state, or that overstate them (e.g. 'proficient' when the source says 'basics'). "
+                    "Flag any promise made for them that they did not make, and any mention of an attachment they did not mention. "
+                    "Polite wording, today's date and the year of a date are not issues. "
                     "List each one that is wrong, missing from the sources, or contradicts them. "
                     "Placeholders in square brackets are fine. ok is true only if there are no issues. "
                     "summary: one short English sentence."
@@ -210,13 +213,13 @@ async def pep_line(title: str, lang: str) -> str:
 
 
 async def checkin_reply(title: str, said: str, progressed: bool, lang: str) -> str:
-    mood = "They made progress: celebrate briefly and name the next tiny step." if progressed else (
-        "They did not get far: be kind, say starting counts, and offer one tiny step for next time."
+    mood = "Celebrate that briefly, then name the next tiny step." if progressed else (
+        "It does not sound like the task moved much. Be kind, say that sitting down to it counts, and offer one tiny step for next time."
     )
     return await sarvam.chat(
         [
             {"role": "system", "content": STYLE + " " + _lang_rule(lang)},
-            {"role": "user", "content": f"Task: {title}\nAfter 10 minutes they said: {said}\n{mood} Two short spoken sentences."},
+            {"role": "user", "content": f'I just spent ten minutes on "{title}". How it went: "{said}"\n\nReply to me. {mood} Two short spoken sentences, and nothing about me that I did not say.'},
         ],
         model=config.CHAT_MODEL_FAST,
         reasoning=None,
@@ -235,9 +238,9 @@ async def if_then_plan(title: str, when: str, where: str, lang: str) -> dict:
             {
                 "role": "user",
                 "content": (
-                    f"Task: {title}\nThe person will do it at: {when}\nPlace: {where or 'not given'}\n"
-                    "Write an implementation intention. plan: one sentence of the form 'If it is <time> and I am <place>, "
-                    "then I will <first concrete action>.' first_action: the concrete first action alone."
+                    f"Task: {title}\nThe person will do it at: {when}\n{f'Place: {where}' if where else ''}\n"
+                    "Write an implementation intention in the person's own voice, as 'I'. plan: one sentence of the form "
+                    f"'When it is <time>{' and I am <place>' if where else ''}, I will <first concrete action>.' first_action: the concrete first action alone."
                 ),
             },
         ],
@@ -305,7 +308,8 @@ async def mock_question(role: str, weak: list[str], asked: list[str], lang: str)
                 "role": "user",
                 "content": (
                     f"Ask a college student preparing for '{role or 'software'}' placement interviews ONE short interview question "
-                    f"they can answer out loud in under 30 seconds. Prefer their weak topics: {', '.join(weak) or 'any core CS topic'}. "
+                    f"they can answer out loud in under 30 seconds. Ask about a basic, well-known idea with a plain 'what is' or "
+                    f"'when would you' question. Never build a claim into the question. Prefer their weak topics: {', '.join(weak) or 'any core CS topic'}. "
                     f"Do not repeat: {' | '.join(asked[-10:]) or 'none'}.\n"
                     f"question: in {config.lang_name(lang)}, keeping technical terms in English. "
                     "topic: the topic in English. rubric: 2-3 English lines on what a good answer covers."
@@ -455,11 +459,26 @@ def _belongs(title: str, deadline: str, text: str) -> bool:
     return False
 
 
-def _real_date(s: str) -> str:
+def real_date(s: str) -> str:
     try:
         return date.fromisoformat(s).isoformat()
     except ValueError:
         return ""
+
+
+_SCRIPTS = {
+    "ta-IN": (0x0B80, 0x0BFF), "hi-IN": (0x0900, 0x097F), "te-IN": (0x0C00, 0x0C7F), "kn-IN": (0x0C80, 0x0CFF), "ml-IN": (0x0D00, 0x0D7F),
+    "bn-IN": (0x0980, 0x09FF), "gu-IN": (0x0A80, 0x0AFF), "pa-IN": (0x0A00, 0x0A7F), "od-IN": (0x0B00, 0x0B7F),
+}
+
+
+def language_of(text: str, guess: str) -> str:
+    """The letters settle the language when they can; the model once called Odia Telugu. Hindi and Marathi share letters."""
+    counts = {code: sum(lo <= ord(c) <= hi for c in text) for code, (lo, hi) in _SCRIPTS.items()}
+    code = max(counts, key=counts.get)
+    if counts[code] <= 0.3 * sum(c.isascii() and c.isalpha() for c in text):
+        return guess
+    return "mr-IN" if code == "hi-IN" and guess == "mr-IN" else code
 
 
 async def triage(text: str, today: str, now: str, lang: str, notice: str = "") -> dict:
@@ -538,7 +557,7 @@ async def triage(text: str, today: str, now: str, lang: str, notice: str = "") -
         title = str(i["title"]).strip()[:200]
         title = title[:1].upper() + title[1:]
         words = str(i.get("deadline_words", "")).strip()
-        due = _real_date(f"{i.get('due_month') or ''}-{str(i.get('due_day') or '').zfill(2)}")
+        due = real_date(f"{i.get('due_month') or ''}-{str(i.get('due_day') or '').zfill(2)}")
         due = due if due >= today else ""
         # Only a deadline they really said counts, and plain days are worked out here, exactly, not by the model.
         if _squash(words) not in heard or (words in claimed and not _belongs(title, words, text)):
@@ -574,4 +593,5 @@ async def triage(text: str, today: str, now: str, lang: str, notice: str = "") -
             }
         )
     spoken = out.get("language") if out.get("language") in config.LANGUAGES else lang
+    spoken = language_of(text or notice, spoken)
     return {"items": items, "summary": str(out.get("summary", ""))[:400], "lang": spoken}

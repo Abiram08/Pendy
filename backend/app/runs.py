@@ -1,11 +1,14 @@
 """Agent runs that outlive the page. A run keeps going when the tab closes; the page can come back and catch up."""
 
 import asyncio
+import logging
 import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass, field
 
 from .store import get_json, set_json
+
+log = logging.getLogger("pendy.runs")
 
 KEEP_SECONDS = 2 * 86400
 
@@ -34,14 +37,16 @@ def start(events: AsyncIterator[dict], on_end: Callable[[Run], Awaitable[None]])
                 async with run.changed:
                     run.events.append(e)
                     run.changed.notify_all()
-            # Speech is large and only useful live; everything else is kept for a page that comes back later.
-            await set_json(f"run:{run.id}", [{k: v for k, v in e.items() if k != "audio"} for e in run.events], KEEP_SECONDS)
+            await set_json(f"run:{run.id}", run.events, KEEP_SECONDS)
         finally:
             run.watched = run.watchers > 0
             async with run.changed:
                 run.finished = True
                 run.changed.notify_all()
-            await on_end(run)
+            try:
+                await on_end(run)
+            except Exception:  # noqa: BLE001 - a failed notification must not lose the run
+                log.exception("telling the person failed")
             await asyncio.sleep(60)
             _live.pop(run.id, None)
 

@@ -10,12 +10,13 @@ import operator
 import re
 import textwrap
 from collections.abc import AsyncIterator
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 from . import brain, config, sarvam
 
 MAX_TURNS = 10
-MAX_DOCS_CHECKED = 3
+MAX_CHECKED = 4
+MAX_BLANKS = 2
 
 S = {"type": "string"}
 
@@ -68,13 +69,13 @@ TOOLS = [
     ),
     _fn(
         "write_document",
-        "Write a complete, ready-to-use document: letter, application, email body, form answers, study plan, "
-        "checklist or notes. A second model checks dates, amounts and numbers automatically and reports back.",
+        "Write a complete, ready-to-use document that is not sent to anyone as a message: study plan, checklist, notes, "
+        "form answers, or a cover letter to upload. A second model checks dates, amounts and numbers automatically and reports back.",
         {"kind": S, "title": S, "content": S},
     ),
     _fn(
         "prepare_message",
-        "Prepare a message for the person to send themselves. channel is whatsapp, email or sms. "
+        "Prepare the full letter, email or message for the person to send themselves. A second model checks it. channel is whatsapp, email or sms. "
         "to is a phone number, email address or name (empty if unknown). subject is empty unless email.",
         {"channel": {"type": "string", "enum": ["whatsapp", "email", "sms"]}, "to": S, "subject": S, "body": S},
     ),
@@ -134,7 +135,7 @@ How you work:
 2. Understand the goal, any attached post or document, and what you know about the person.
 3. Ask only for facts the work needs that are not in the goal, the document or what you know (a name, a date, an amount, an address, a link). Never ask about wording, formatting or tone; decide those yourself. Never ask for a phone number, group name or chat for a message the person sends themselves: use WhatsApp for friends, family and groups, leave to empty, and they pick the chat. If nothing is missing, ask nothing. Otherwise call ask_user ONCE with all of them (at most 3). A small gap is not worth a question: use a clear placeholder like [your roll number] and carry on.
 4. Never invent facts: names, amounts, dates, deadlines, reasons, eligibility or resume details (projects, marks, CGPA, skills, links). Keep skill levels exactly as the resume puts them: 'Java (basics)' is basic Java, never 'proficient in Java'.
-5. Do the actual work: produce the finished thing. When it goes to someone as a message or email, prepare_message is enough; when a letter goes by email, the whole letter is the email body, never an attachment. Use write_document for letters, applications, plans, checklists and anything longer. Use an exact address or number only if the person or the document gave it. Use calculate for every sum or split. If the second check reports a real problem, fix it with write_document again.
+5. Do the actual work: produce the finished thing. Anything that goes to a person or an office (a leave letter, a complaint, a request, a reply) is one prepare_message call, by email unless they say otherwise; the whole letter is the body, never an attachment, and no write_document is needed. An email body reads like an email: greet the person by name, say it, sign off. No 'To', 'Date' or 'Subject' lines and no address block in it. Leave out a roll number, class or department you don't have unless the recipient can't act without it: at most 2 placeholders in a message, each used once. Never promise anything the person didn't. Use write_document only for what nobody is sent: plans, checklists, notes, form answers, and a cover letter a job post asks to upload. Use an exact address or number only if the person or the document gave it. Use calculate for every sum or split. If the second check reports a real problem, fix it by calling the same tool again.
 6. When there is a deadline, call set_reminder once, at a sensible time before it. Call add_subtasks only for separate real-world things the person still has to do, never for sending what you prepared.
 7. Call finish.
 
@@ -175,16 +176,47 @@ def calculate(expression: str) -> str:
         value = _eval(ast.parse(expr, mode="eval"))
     except (ValueError, SyntaxError, ZeroDivisionError):
         return "error: could not compute"
-    return f"{round(value, 2):g}" if isinstance(value, float) else str(value)
+    return f"{value:.2f}".rstrip("0").rstrip(".") if isinstance(value, float) else str(value)
 
 
 # ---------- The loop ----------
 
+def _blanks(args: dict) -> list[str]:
+    return list(dict.fromkeys(re.findall(r"\[[^\]\n]{2,60}\]", f"{args.get('subject', '')} {args.get('body') or args.get('content') or ''}")))
+
+
+_GREETING = re.compile(r"^\s*(dear|respected|hi|hello|good (morning|afternoon|evening)|to whom|sir|madam|வணக்கம்|மதிப்பிற்குரிய|आदरणीय|नमस्ते|प्रिय|माननीय)\b", re.I | re.M)
+
+
+def _email_body(body: str) -> str:
+    """Models like to put a paper letter's address, date and subject on top. In an email those have their own places."""
+    head = _GREETING.search(body)
+    return body[head.start():].strip() if head and re.search(r"^\s*(to|date|subject)\b\s*[:,]?", body[: head.start()], re.I | re.M) else body.strip()
+
+
+_EMOJI = re.compile("[ \t]*(?:[\U0001F000-\U0001FAFF\u2600-\u27BF\u2B50\u2B55][\uFE0F\u200D]*)+")
+_CATCH_UP = re.compile(r"[ \t]*[^.!?\n]*\bI(?:'ll|’ll| will| shall)\b[^.!?\n]*\b(?:catch up|make up|missed)\b[^.!?\n]*[.!?]", re.I)
+
+
+def _own_words(body: str, known: str) -> str:
+    """Drops what the model likes to add on the person's behalf: emojis, and "I will catch up on missed work" promises."""
+    if not _EMOJI.search(known):
+        body = _EMOJI.sub("", body)
+    if not re.search(r"\b(catch(ing)? up|make up|missed)\b", known, re.I):
+        body = _CATCH_UP.sub("", body)
+    return re.sub(r"\n{3,}", "\n\n", body).strip()
+
+
 def _args(call: dict) -> dict:
     try:
-        return json.loads(call["function"].get("arguments") or "{}")
+        args = json.loads(call["function"].get("arguments") or "{}")
     except ValueError:
         return {}
+    return args if isinstance(args, dict) else {}
+
+
+def _list(value) -> list:
+    return value if isinstance(value, list) else []
 
 
 def _assistant(msg: dict) -> dict:
@@ -224,19 +256,20 @@ def close_open_calls(messages: list[dict], answers: dict[str, str]) -> None:
 
 def _questions(raw: list) -> list[dict]:
     out = []
-    for q in raw[:3]:
+    for q in _list(raw)[:3]:
         if not isinstance(q, dict) or not str(q.get("question", "")).strip():
             continue
-        options = [str(o).strip()[:80] for o in (q.get("options") or []) if str(o).strip()][:5]
+        options = [str(o).strip()[:80] for o in _list(q.get("options")) if str(o).strip()][:5]
         out.append({"id": str(q.get("id") or f"q{len(out) + 1}"), "question": str(q["question"]), "hint": str(q.get("hint") or ""), "options": options})
     return out
 
 
 async def run(
-    messages: list[dict], lang: str, context: str, facts: dict[str, str], docs_checked: int, today: str = ""
+    messages: list[dict], context: str, facts: dict[str, str], docs_checked: int, today: str = ""
 ) -> AsyncIterator[dict]:
     seen: set[str] = set()  # identical tool calls this request: run once, then tell the model to move on
     nudged = False
+    fussed = False
     for _ in range(MAX_TURNS):
         yield {"type": "thinking"}
         msg = await sarvam.chat_tools(messages, TOOLS)
@@ -259,7 +292,7 @@ async def run(
                 # Never claim work that was not done.
                 yield {"type": "error", "message": "Pendy lost its train of thought. Press Try again."}
                 return
-            yield {"type": "done", "summary": text, "next_step": "", "audio": await _speak(text, lang)}
+            yield {"type": "done", "summary": text, "next_step": ""}
             yield {"type": "state", "messages": messages, "docs_checked": docs_checked}
             return
 
@@ -277,12 +310,21 @@ async def run(
             elif name == "finish":
                 summary, step = args.get("summary", "Done."), args.get("next_step", "")
                 messages.append({"role": "tool", "tool_call_id": call["id"], "content": "ok"})
-                yield {"type": "done", "summary": summary, "next_step": step, "audio": await _speak(f"{summary} {step}", lang)}
+                yield {"type": "done", "summary": summary, "next_step": step}
                 yield {"type": "state", "messages": messages, "docs_checked": docs_checked}
                 return
             else:
                 seen.add(key)
-                if name == "write_document":
+                blanks = _blanks(args)
+                if len(blanks) > MAX_BLANKS and not fussed:
+                    # A draft full of holes is the work handed back. Say so once; what is still missing then stays a visible blank.
+                    fussed = True
+                    messages.append({"role": "tool", "tool_call_id": call["id"], "content": (
+                        f"Not saved: it leaves {len(blanks)} blanks ({', '.join(blanks)}). If you have not asked the person yet, ask for the ones "
+                        f"the recipient really needs with ask_user. Otherwise drop them. Then call {name} again with at most {MAX_BLANKS}."
+                    )})
+                    continue
+                if name in ("write_document", "prepare_message"):
                     docs_checked += 1
                 yield {"type": "tool", "name": name}
                 result, events = await _execute(name, args, context, facts, docs_checked, today)
@@ -298,15 +340,13 @@ async def run(
             # ask_user with no usable question: answer the call so the history stays valid, and carry on.
             messages.append({"role": "tool", "tool_call_id": pending[0], "content": "No questions given. Continue without asking."})
 
-    yield {"type": "done", "summary": "I've taken this as far as I can for now.", "next_step": "", "audio": None}
+    yield {"type": "done", "summary": "I've taken this as far as I can for now.", "next_step": ""}
     yield {"type": "state", "messages": messages, "docs_checked": docs_checked}
 
 
-async def _speak(text: str, lang: str) -> str | None:
-    try:
-        return await sarvam.text_to_speech(text, lang)
-    except sarvam.SarvamError:
-        return None
+def _verdict(check: dict, tool: str) -> str:
+    note = "" if check.get("ok") else f" If an issue is real, fix it by calling {tool} again; ignore false alarms."
+    return f"Second check: {json.dumps(check, ensure_ascii=False)}.{note}"
 
 
 async def _execute(
@@ -315,7 +355,7 @@ async def _execute(
     if name == "make_plan":
         steps = [
             {"step": textwrap.shorten(str(x.get("step", "")), 160, placeholder="…"), "by": x.get("by") if x.get("by") in PLAN_BY else "you"}
-            for x in (args.get("steps") or [])[:6]
+            for x in _list(args.get("steps"))[:6]
             if isinstance(x, dict) and str(x.get("step", "")).strip()
         ]
         if not steps:
@@ -325,12 +365,10 @@ async def _execute(
     if name == "write_document":
         content = str(args.get("content", ""))[:8000]
         event = {"type": "document", "kind": args.get("kind", "document"), "title": args.get("title", "Draft"), "content": content}
-        if docs_checked > MAX_DOCS_CHECKED:
+        if docs_checked > MAX_CHECKED:
             return "Saved.", [event]
-        check = await brain.check_draft(content, context, facts)
-        event["check"] = check
-        note = "" if check.get("ok") else " If an issue is real, fix it by calling write_document again; ignore false alarms."
-        return f"Saved. Second check: {json.dumps(check, ensure_ascii=False)}.{note}", [event]
+        event["check"] = check = await brain.check_draft(content, context, facts)
+        return f"Saved. {_verdict(check, name)}", [event]
 
     if name == "prepare_message":
         to = str(args.get("to", "")).strip()
@@ -338,7 +376,7 @@ async def _execute(
         if ("@" in to or "://" in to) and to not in known:
             # Never hand over a mistyped or made-up address: it has to appear exactly in what the person gave.
             return f"'{to}' was not given by the person or the document. Leave to empty, or copy the address exactly.", []
-        body = str(args.get("body", ""))
+        body = _own_words(str(args.get("body", "")), known)
         if re.search(r"\b(attached|attaching|attachment|enclosed)\b", body, re.I) and not re.search(r"\b(resume|cv|certificate|photo|screenshot|receipt|bill|proof)\b", body, re.I):
             return "You can't attach anything. Put the full letter or text in the body itself and don't mention an attachment.", []
         event = {
@@ -346,15 +384,19 @@ async def _execute(
             "channel": args.get("channel", "whatsapp"),
             "to": args.get("to", ""),
             "subject": args.get("subject", ""),
-            "body": body[:4000],
+            "body": (_email_body(body) if args.get("channel") == "email" else body)[:4000],
         }
-        return "Ready for the person to send.", [event]
+        # A two-line chat message is checked by the person at a glance. Anything formal gets the second reader.
+        if docs_checked > MAX_CHECKED or (event["channel"] != "email" and len(body) < 400):
+            return "Ready for the person to send.", [event]
+        event["check"] = check = await brain.check_draft(f"Subject: {event['subject']}\n\n{event['body']}", context, facts)
+        return f"Ready for the person to send. {_verdict(check, name)}", [event]
 
     if name == "add_subtasks":
         items = [
-            {"title": str(i.get("title", ""))[:200], "due": i.get("due", "") if re.fullmatch(r"\d{4}-\d{2}-\d{2}", i.get("due", "") or "") else ""}
-            for i in (args.get("items") or [])[:8]
-            if i.get("title")
+            {"title": str(i["title"])[:200], "due": brain.real_date(str(i.get("due") or ""))}
+            for i in _list(args.get("items"))[:8]
+            if isinstance(i, dict) and i.get("title")
         ]
         return f"Added {len(items)} tasks.", [{"type": "subtasks", "items": items}]
 
@@ -364,15 +406,20 @@ async def _execute(
         return result, [{"type": "calc", "expression": expression, "result": result}]
 
     if name == "prep_plan":
-        items = _prep_items(args.get("items") or [], today)
+        items = _prep_items(_list(args.get("items")), today)
         if not items:
             return "No usable items: give dates from today on, one per day.", []
         return f"Added {len(items)} prep days.", [{"type": "prep", "items": items}]
 
     if name == "set_reminder":
         when = str(args.get("when", ""))[:16]
-        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}", when):
-            return "error: when must be YYYY-MM-DDTHH:MM", []
+        now = datetime.now(timezone(timedelta(seconds=config.IST_OFFSET))).replace(tzinfo=None)
+        try:
+            at = datetime.strptime(when, "%Y-%m-%dT%H:%M")
+        except ValueError:
+            return "error: when must be a real date and time as YYYY-MM-DDTHH:MM", []
+        if at <= now:
+            return f"error: that time has passed. It is {now:%Y-%m-%dT%H:%M} now. Pick a later time, or skip the reminder.", []
         return "Reminder set.", [{"type": "reminder", "when": when, "note": str(args.get("note", ""))[:200]}]
 
     if name == "translate":

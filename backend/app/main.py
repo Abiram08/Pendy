@@ -11,7 +11,7 @@ from datetime import date, datetime, timedelta, timezone
 import httpx
 from fastapi import Depends, FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -39,6 +39,12 @@ async def sarvam_error(_, exc: sarvam.SarvamError):
         return JSONResponse({"detail": "Pendy's Sarvam credits ran out."}, status_code=402)
     status = exc.status if exc.status in (400, 413, 422, 429, 503) else 502
     return JSONResponse({"detail": f"Sarvam: {exc.message}"}, status_code=status)
+
+
+@app.exception_handler(httpx.HTTPError)
+async def network_error(_, exc: httpx.HTTPError):
+    log.warning("network: %r", exc)
+    return JSONResponse({"detail": "Pendy couldn't reach a service it needs. Please try again."}, status_code=502)
 
 
 def india_today() -> str:
@@ -171,7 +177,7 @@ class TranslateIn(BaseModel):
 
 # ---------- Health ----------
 
-@app.get("/api/health")
+@app.api_route("/api/health", methods=["GET", "HEAD"])
 async def health():
     return {"ok": True, "key_set": bool(config.SARVAM_API_KEY), "push_key": notify.PUBLIC_KEY, "email": config.MAIL_READY}
 
@@ -325,7 +331,7 @@ async def agent_run(body: AgentIn):
 
     async def events():
         try:
-            async for event in agent.run(messages, lang, given, facts, body.docs_checked, body.today):
+            async for event in agent.run(messages, given, facts, body.docs_checked, body.today):
                 yield event
         except sarvam.SarvamError as exc:
             yield {"type": "error", "message": "Pendy's Sarvam credits ran out." if exc.status == 402 else f"Sarvam: {exc.message}"}
@@ -571,11 +577,16 @@ async def translate(body: TranslateIn):
 # ---------- Frontend ----------
 
 if config.FRONTEND_DIST.exists():
+    # Link previews need a full address for the picture, and only the running server knows its own.
+    INDEX = (config.FRONTEND_DIST / "index.html").read_text(encoding="utf-8").replace("%APP_URL%", config.APP_URL)
+
     app.mount("/assets", StaticFiles(directory=config.FRONTEND_DIST / "assets"), name="assets")
 
-    @app.get("/{path:path}")
+    @app.api_route("/{path:path}", methods=["GET", "HEAD"])
     async def spa(path: str):
         target = config.FRONTEND_DIST / path
         if path and target.is_file() and config.FRONTEND_DIST in target.resolve().parents:
             return FileResponse(target)
-        return FileResponse(config.FRONTEND_DIST / "index.html")
+        if path.startswith("api/"):
+            raise HTTPException(404, "Pendy has no such page.")
+        return HTMLResponse(INDEX, headers={"Cache-Control": "no-cache"})

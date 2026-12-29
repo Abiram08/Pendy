@@ -50,7 +50,16 @@ async def _request(method: str, url: str, **kwargs) -> httpx.Response:
     await count_call()
     headers = {"api-subscription-key": config.SARVAM_API_KEY}
     for attempt in range(3):
-        r = await client().request(method, url, headers=headers, **kwargs)
+        try:
+            r = await client().request(method, url, headers=headers, **kwargs)
+        except httpx.ConnectError:
+            # Nothing was sent, so trying again can't do the work twice.
+            if attempt < 2:
+                await asyncio.sleep(1.5 * (attempt + 1))
+                continue
+            raise SarvamError(503, "can't be reached right now. Please try again.") from None
+        except httpx.TimeoutException:
+            raise SarvamError(503, "took too long to answer. Please try again.") from None
         if r.status_code in RETRYABLE and attempt < 2:
             await asyncio.sleep(1.5 * (attempt + 1))
             continue
